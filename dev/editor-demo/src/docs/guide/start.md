@@ -18,7 +18,7 @@ pnpm add @textory/editor react react-dom
 ```
 
 > [!NOTE]
-> React 与 Tiptap 系列作为 peerDependency 自动共享，请确保项目里只装一份 React，否则 hooks 会失效。
+> 请确保项目只安装一份 React。Textory 要求 Tiptap 主线包满足 `^3.35.2`。如果项目已安装 Tiptap，请将 `@tiptap/core`、`@tiptap/pm`、`@tiptap/react`、StarterKit 和官方扩展同步升级到同一版本。
 
 ## 引入样式
 

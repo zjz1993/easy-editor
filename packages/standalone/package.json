@@ -38,16 +38,16 @@
   "peerDependencies": {
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19",
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/react": "^3.28.0"
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/react": "^3.35.2"
   },
   "dependencies": {
     "@textory/editor": "workspace:^",
     "@textory/context": "workspace:^"
   },
   "devDependencies": {
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/react": "^3.28.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "esbuild": "^0.25.0",

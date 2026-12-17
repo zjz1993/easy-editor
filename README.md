@@ -26,10 +26,11 @@ yarn add @textory/editor
 
 `@textory/editor` 的 `dependencies` 会自动拉取所需的 `@textory/*` 子包；
 `peerDependencies`（React、React DOM、`@tiptap/*` 等）在 npm 7+/pnpm 8+ 下会自动安装。
-如果你使用较旧的包管理器或希望显式控制版本，可手动安装：
+
+本版要求 Tiptap 主线包满足 `^3.35.2`。如果项目已安装 Tiptap，请将 `core`、`pm`、`react`、`starter-kit` 和所用的官方扩展统一到同一版本。以下命令使用本仓库验证的版本。
 
 ```bash
-pnpm add react react-dom @tiptap/core @tiptap/pm @tiptap/react @tiptap/starter-kit
+pnpm add react react-dom @tiptap/core@3.35.2 @tiptap/pm@3.35.2 @tiptap/react@3.35.2 @tiptap/starter-kit@3.35.2
 ```
 
 同时别忘了引入样式：

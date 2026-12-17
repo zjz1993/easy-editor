@@ -23,12 +23,12 @@
     "build": "tsup --config tsup.config.ts"
   },
   "devDependencies": {
-    "@tiptap/core": "^3.28.0",
+    "@tiptap/core": "^3.35.2",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@tiptap/core": "^3.28.0"
+    "@tiptap/core": "^3.35.2"
   },
   "sideEffects": false
 }

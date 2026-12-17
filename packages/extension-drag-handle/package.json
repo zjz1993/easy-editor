@@ -26,16 +26,16 @@
     "@textory/editor-utils": "workspace:^"
   },
   "devDependencies": {
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/react": "^3.28.0",
-    "@tiptap/extension-drag-handle-react": "^3.28.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/extension-drag-handle-react": "^3.35.2",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/react": "^3.28.0",
-    "@tiptap/extension-drag-handle-react": "^3.28.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/extension-drag-handle-react": "^3.35.2",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19"
   },

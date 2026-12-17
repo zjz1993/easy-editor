@@ -31,17 +31,17 @@
     "lodash-es": "^4.18.0"
   },
   "devDependencies": {
-    "@tiptap/react": "^3.28.0",
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/pm": "^3.28.0",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
     "@types/lodash-es": "^4.17.12",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@tiptap/react": "^3.28.0",
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/pm": "^3.28.0",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19"
   },

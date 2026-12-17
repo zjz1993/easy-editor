@@ -23,18 +23,18 @@
     "build": "tsup --config tsup.config.ts"
   },
   "devDependencies": {
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/extensions": "^3.28.0",
-    "@tiptap/extension-document": "^3.28.0",
-    "@tiptap/extension-paragraph": "^3.28.0",
-    "@tiptap/extension-text": "^3.28.0",
-    "@tiptap/pm": "^3.28.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/extension-document": "^3.35.2",
+    "@tiptap/extension-paragraph": "^3.35.2",
+    "@tiptap/extension-text": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@tiptap/core": "^3.28.0",
-    "@tiptap/pm": "^3.28.0"
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/pm": "^3.35.2"
   },
   "sideEffects": false
 }
