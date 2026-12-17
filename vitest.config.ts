@@ -46,7 +46,6 @@ export default defineConfig({
       include: ['packages/*/src/**/*.{ts,tsx}'],
       exclude: [
         '**/*.d.ts',
-        '**/index.ts',
         '**/*.scss',
         '**/*.test.{ts,tsx}',
       ],

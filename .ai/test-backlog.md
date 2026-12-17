@@ -1,6 +1,6 @@
 # 单元测试补测追踪清单
 
-测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 32.28%，分支覆盖率为 29.11%，函数覆盖率为 32.63%，语句覆盖率为 32.24%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
+测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 34.74%，分支覆盖率为 30.12%，函数覆盖率为 33.31%，语句覆盖率为 34.6%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
 
 ## 优先级（P0 最高）
 
@@ -16,8 +16,9 @@
 
 - [x] `extension-import-word` / `extension-export` — DOCX 基础格式、编号、表格、超链接、图片、异常文件和生成产物
 
-- [ ] `extension-link` — 链接 mark、输入规则、XSS 处理（仓库有安全需求，优先）
-- [ ] `extension-table` — 表格命令与 BubbleMenu 逻辑
+- [x] `extension-link` — 链接标记、自动识别、粘贴、点击跳转与协议过滤
+- [ ] `extension-link` — 链接浮动工具栏、HTML 输入与输出安全策略的其余分支
+- [x] `extension-table` — 行列与整表选区、浮动菜单显示条件、复制与回显、背景及列宽调整
 - [ ] `extension-task-item` / 列表相关 — 自定义列表实现与 Tiptap 默认不同，回归风险高
 - [x] `extension-image` / `extension-upload` / `extension-video` / `extension-file` — 上传进度、粘贴拖放分发、失败重传和并发回填
 - [ ] `extension-indent`、`extension-highlight`、`extension-fontsize`、`extension-code-block`
@@ -47,3 +48,4 @@
 | 2026-12-17 | `editor-main/src/save.test.tsx` | useOnChangePipeline 行 100%，分支 75% | 新增 11 个回归用例，修复直接保存旧文档时正文为空的问题，覆盖 HTML 和 JSON、仅改标题、静默替换、连续输入后立即保存及重新打开。全量 139 个测试通过。 |
 | 2026-12-17 | `extension-import-word/src/import.test.ts`、`extension-export/src/export.test.ts` | 导入行 94.5%，导出行 57.72% | 新增 20 个导入、10 个导出用例，解压核对生成的 DOCX 内容和媒体关系。修复导入外部链接时误加 word/ 前缀。全量 169 个测试通过。现有覆盖率统计排除 index.ts。 |
 | 2026-12-17 | `upload.test.ts`、`uploadNodes.test.ts`、`pasteImages.test.ts`、`makeCustomRequest.test.ts` | extension-upload 行 90.43%，分支 84.78% | 新增 30 个用例，覆盖同名文件逆序完成、节点删除后回调、失败后删除重传、进度隔离及编辑器销毁。全量 199 个测试通过。 |
+| 2026-12-17 | `table.test.ts`、`link.test.ts` | 表格行 68.69%，链接行 47.96% | 新增 17 个表格和 19 个链接用例，全量 235 个测试通过。从本批开始统计 index.ts 中的实现，全仓行覆盖率为 34.74%，与此前口径不同。 |
