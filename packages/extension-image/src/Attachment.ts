@@ -1,4 +1,6 @@
 import {Extension} from '@tiptap/core';
+import {Plugin} from '@tiptap/pm/state';
+import {pasteImages} from './pasteImages.ts';
 import {ImageNode} from './ImageNode.ts';
 import type {IImageProps} from '@textory/context';
 import {BLOCK_TYPES} from '@textory/editor-utils';
@@ -13,6 +15,17 @@ import {BLOCK_TYPES} from '@textory/editor-utils';
  */
 const AttachmentExtension = Extension.create<Partial<IImageProps>>({
   name: 'attachment',
+  // Handle inline image files before the generic, toolbar-based file dispatcher.
+  priority: 110,
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      props: {
+        handleDOMEvents: {
+          paste: (_, event) => pasteImages(this.editor, this.options, event),
+        },
+      },
+    })];
+  },
   addExtensions() {
     return [ImageNode];
   },

@@ -39,3 +39,4 @@
 | 2026-08-19 | `extension-character-count/src/character-count.test.ts` | 局部 | 初始计数即时上报、storage 惰性求值、防抖合并、destroy 清理（配合 P1-4 性能修复） |
 | 2026-08-19 | `extension-outline/src/OutlineExtension.test.ts` | 局部 | 大纲初始计算（含嵌套）、防抖重算、destroy 清理（配合 P1-2/P2-1 性能修复） |
 | 2026-09-29 | `extension-slash-command/src/SlashCommandRegistry.test.ts` | 局部 | 注册表搜索：visible 过滤、字面/intl 解析标题匹配、keywords 命中、前缀优先排序、空结果（配合 slash 菜单评审修复） |
+| 2026-12-15 | `extension-image/src/pasteImages.test.ts` | 局部 | 未挂载工具栏时粘贴图片、企微图文顺序、读取权限、上传回调和编辑状态保护 |
