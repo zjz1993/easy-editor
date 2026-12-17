@@ -1,27 +1,27 @@
 # 单元测试补测追踪清单
 
-测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 34.74%，分支覆盖率为 30.12%，函数覆盖率为 33.31%，语句覆盖率为 34.6%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
+测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 41.65%，分支覆盖率为 35.66%，函数覆盖率为 41.10%，语句覆盖率为 41.26%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
 
 ## 优先级（P0 最高）
 
 ### P0 — 纯逻辑、高风险、易测试
 
-- [ ] `editor-utils/src/helpers.ts` — 判定函数（isInListSelection、isInTable 等剩余部分）
-- [ ] `editor-utils/src/convertToTable.ts` — 数据变换核心逻辑
-- [ ] `editor-utils/src/clipboard.ts` — 剪贴板处理（需 mock editor-common-ui 的 message）
-- [ ] `editor-utils/src/filePreview.ts`
-- [ ] `editor-common/src/locales` + intl 封装 — 键值完整性（防漏 key）
+- [x] `editor-utils/src/helpers.ts` — 列表内外选区、节点选择和表格活动端
+- [x] `editor-utils/src/convertToTable.ts` — 表头、合并属性、空行与空单元格、列宽、无表格
+- [x] `editor-utils/src/clipboard.ts` — 复制和降级、文件提取、RTF、Excel、大小限制
+- [x] `editor-utils/src/filePreview.ts` — 节点、扩展名、文件名与图片预览上限
+- [x] `editor-common/src/locales` + intl 封装 — 源码静态键、常用动态键、非空文案和插值
 
 ### P1 — 扩展核心行为（无头 Tiptap 实例）
 
 - [x] `extension-import-word` / `extension-export` — DOCX 基础格式、编号、表格、超链接、图片、异常文件和生成产物
 
 - [x] `extension-link` — 链接标记、自动识别、粘贴、点击跳转与协议过滤
-- [ ] `extension-link` — 链接浮动工具栏、HTML 输入与输出安全策略的其余分支
+- [x] `extension-link` — 浮动工具栏编辑、取消链接、删除、只读和选区保护，HTML 导入与导出策略
 - [x] `extension-table` — 行列与整表选区、浮动菜单显示条件、复制与回显、背景及列宽调整
-- [ ] `extension-task-item` / 列表相关 — 自定义列表实现与 Tiptap 默认不同，回归风险高
+- [x] `extension-task-item` / 列表相关 — 任务列表切换、嵌套、拆分、勾选、只读回调、粘贴和 HTML 回显
 - [x] `extension-image` / `extension-upload` / `extension-video` / `extension-file` — 上传进度、粘贴拖放分发、失败重传和并发回填
-- [ ] `extension-indent`、`extension-highlight`、`extension-fontsize`、`extension-code-block`
+- [x] `extension-indent`、`extension-highlight`、`extension-fontsize`、`extension-code-block` — 多段缩进、多色高亮、字号回显、代码块转换与 Tab 选区、语言识别和下载
 
 ### P2 — React 组件（RTL）
 
@@ -49,3 +49,5 @@
 | 2026-12-17 | `extension-import-word/src/import.test.ts`、`extension-export/src/export.test.ts` | 导入行 94.5%，导出行 57.72% | 新增 20 个导入、10 个导出用例，解压核对生成的 DOCX 内容和媒体关系。修复导入外部链接时误加 word/ 前缀。全量 169 个测试通过。现有覆盖率统计排除 index.ts。 |
 | 2026-12-17 | `upload.test.ts`、`uploadNodes.test.ts`、`pasteImages.test.ts`、`makeCustomRequest.test.ts` | extension-upload 行 90.43%，分支 84.78% | 新增 30 个用例，覆盖同名文件逆序完成、节点删除后回调、失败后删除重传、进度隔离及编辑器销毁。全量 199 个测试通过。 |
 | 2026-12-17 | `table.test.ts`、`link.test.ts` | 表格行 68.69%，链接行 47.96% | 新增 17 个表格和 19 个链接用例，全量 235 个测试通过。从本批开始统计 index.ts 中的实现，全仓行覆盖率为 34.74%，与此前口径不同。 |
+| 2026-12-17 | `editor-utils` 的 helpers、convertToTable、clipboard、filePreview 和 `editor-common/src/locales` | 各文件行 100%，convertToTable 分支 94.44%，其余分支 100% | 新增 37 个用例，全量 272 个通过。用实际表格扩展验证 Excel 粘贴，兼容新旧行列节点名。修复剪贴板空数据、无效文件、误判 Excel、复制失败提示和临时节点清理，校正预览节点类型和图片大小提示。 |
+| 2026-12-17 | P1 链接、任务列表、缩进、高亮、字号和代码块 | 全仓行 41.65%，分支 35.66% | 新增 56 个用例，全量 328 个通过。修复链接编辑误删相邻文字、取消链接范围、任务复选框同步、字号导入与清除、代码块 Tab 作用范围及跨空行选区偏移。 |

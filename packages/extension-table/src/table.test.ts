@@ -6,7 +6,7 @@ import {TableRow} from './components/tableRow';
 import {CellSelection, TableMap} from '@tiptap/pm/tables';
 import {TextSelection} from '@tiptap/pm/state';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {smartClipboardCopy} from '@textory/editor-utils';
+import {getFilesFromEvent, smartClipboardCopy} from '@textory/editor-utils';
 import {
   copyTableToClipboard, equalizeWidth, findTable, getCellsInColumn, getCellsInRow,
   getSelectedCells, getTableWidth, isColumnSelected, isRowSelected, isTableSelected,
@@ -68,6 +68,20 @@ function menuVisible() {
   const {from, to} = state.selection;
   return shouldShowTableMenu({editor, view, state, from, to});
 }
+
+it('Excel 粘贴生成的行和单元格能直接插入编辑器的实际表格结构', () => {
+  const html = '<table class="excel"><tr><td>001</td><td></td></tr></table>';
+  const clipboardData = {types: ['text/html'], getData: () => html};
+  const [pasted] = getFilesFromEvent({clipboardData, nativeEvent: null, dataTransfer: null}, editor.view);
+  editor.commands.setTextSelection(1);
+  editor.view.dispatch(editor.state.tr.replaceSelectionWith(pasted));
+  editor.state.doc.check();
+  const inserted = editor.state.doc.firstChild!;
+  expect(inserted.type.name).toBe('table');
+  expect(TableMap.get(inserted).width).toBe(2);
+  expect(inserted.child(0).child(0).textContent).toBe('001');
+  expect(inserted.child(0).child(1).textContent).toBe('');
+});
 
 describe('表格选区', () => {
   it('表格外不显示菜单，不拦截复制或改变选区', async () => {

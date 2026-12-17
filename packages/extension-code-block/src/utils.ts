@@ -17,7 +17,7 @@ export function getSelectedLineRange(
   );
   const selectedTextStart = $from.parentOffset;
   const selectedTextEnd = $from.parentOffset + to - from;
-  const lineKeys = Object.keys(lineLastIndexMap) as unknown as number[];
+  const lineKeys = lines.map((_, index) => index);
   const selectedLineStart: number | undefined = lineKeys.find(
     index => lineLastIndexMap[index] >= selectedTextStart,
   );

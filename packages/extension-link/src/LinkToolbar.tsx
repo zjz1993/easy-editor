@@ -34,10 +34,7 @@ const LinkToolbar = ({
     editor
       .chain()
       .focus()
-      // 1. 删除旧文本，避免遗留字符
-      .deleteRange({ from, to: to + 1 })
-      // 2. 插入带 link mark 的新文本
-      .insertContentAt(from, [
+      .insertContentAt({from, to}, [
         {
           type: BLOCK_TYPES.TEXT,
           text,
@@ -50,12 +47,12 @@ const LinkToolbar = ({
 
   const handleDeleteLink = () => {
     editor.chain().focus().deleteRange({ from, to }).run();
-    onClose();
+    safeClose();
   };
 
   const handleRemoveLink = () => {
-    editor.chain().focus().unsetLink().run();
-    onClose();
+    editor.chain().focus().setTextSelection({from, to}).unsetLink().run();
+    safeClose();
   };
 
   // 安全关闭函数，防止重复调用

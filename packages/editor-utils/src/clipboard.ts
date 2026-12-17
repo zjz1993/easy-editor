@@ -50,12 +50,17 @@ export async function smartClipboardCopy(html: string, text?: string) {
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
+      try {
+        textarea.select();
+        if (!document.execCommand('copy')) {
+          message.error(IntlComponent.get('common.copy.fail'));
+        }
+      } finally {
+        textarea.remove();
+      }
     }
-  } catch (err) {
-    message.success(IntlComponent.get('common.copy.fail'));
+  } catch {
+    message.error(IntlComponent.get('common.copy.fail'));
   }
 }
 export const isRichTextFormatMIME = (type: string) => {
@@ -81,7 +86,6 @@ export const getFilesFromEvent = (
    * 拖拽复制方式获取数据源 dataTransfer
    */
   const transfer = e.clipboardData || e.dataTransfer;
-  const html = transfer.getData('text/html');
   if (!transfer) {
     return [];
   }
@@ -91,7 +95,8 @@ export const getFilesFromEvent = (
     return [];
   }
   // 处理粘贴excel的逻辑
-  if (html && html.indexOf('excel') > -1) {
+  const html = transfer.getData('text/html');
+  if (html && html.includes('excel') && /<table\b/i.test(html)) {
     const tableHtml = convertToTable(html, view.state.schema, view.dom.editor);
     return [tableHtml];
   }
@@ -102,7 +107,7 @@ export const getFilesFromEvent = (
     const fileItems = filter(transfer.items, item => {
       return item.kind === 'file';
     });
-    return map(fileItems, item => item.getAsFile());
+    return map(fileItems, item => item.getAsFile()).filter(file => file != null);
   }
   return [];
 };

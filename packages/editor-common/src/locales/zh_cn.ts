@@ -46,7 +46,7 @@ export default {
   "image.insert": '插入图片',
   'zoom-in': '放大',
   'zoom-out': '缩小',
-  'image.not.support': '不支持预览超过20M的图片，请下载后查看',
+  'image.not.support': '不支持预览超过50M的图片，请下载后查看',
   'image.border': '边框',
   table: '插入表格',
   'table.insert.row': '插入行',

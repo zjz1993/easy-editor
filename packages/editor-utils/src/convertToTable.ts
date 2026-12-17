@@ -1,4 +1,4 @@
-import {MIN_COL_WIDTH} from './constants';
+import {BLOCK_TYPES, MIN_COL_WIDTH} from './constants';
 import {fill, isEmpty, isNull} from 'lodash-es';
 //  @ts-ignore
 import {Fragment} from '@tiptap/pm/model';
@@ -25,6 +25,9 @@ function convertToTable(html: string, schema: any, editor: any) {
   if (!tableElement) {
     throw new Error('No table found in pasted content');
   }
+  // Tiptap 使用 tableCell / tableRow，兼容旧版下划线命名的 schema。
+  const cellType = schema.nodes.tableCell ?? schema.nodes[BLOCK_TYPES.TD];
+  const rowType = schema.nodes.tableRow ?? schema.nodes[BLOCK_TYPES.TR];
   const rowsArray = Array.from(tableElement.rows);
   const cols: number[] = [];
   rowsArray.forEach(row => {
@@ -47,29 +50,23 @@ function convertToTable(html: string, schema: any, editor: any) {
       //}
       if (!cellTexts) {
         const paragraphNode = schema.nodes.paragraph.create({});
-        return schema.nodes.table_cell.createChecked(
+        return cellType.createChecked(
           { columnIndex: index, colspan: colspanValue, rowspan: rowspanValue },
           Fragment.from(paragraphNode),
         );
       }
       const textNode = editor.schema.text(cellTexts);
       const paragraphNode = schema.nodes.paragraph.createChecked({}, textNode);
-      return schema.nodes.table_cell.createChecked(
+      return cellType.createChecked(
         { columnIndex: index, colspan: colspanValue, rowspan: rowspanValue },
         [paragraphNode],
       );
     });
-    const filterCells = cells.filter(cell => cell !== null);
-    // cols = filterCells.length;
-    //return schema.nodes.table_row.createChecked(
-    //  { rowIndex: index },
-    //    isEmpty(filterCells) ? null : filterCells,
-    //);
-    return schema.nodes.table_row.createChecked(
+    return rowType.createChecked(
       { rowIndex: index },
-      isEmpty(filterCells)
-        ? createEmptyCells(1, schema.nodes.paragraph, schema.nodes.table_cell)
-        : filterCells,
+      isEmpty(cells)
+        ? createEmptyCells(1, schema.nodes.paragraph, cellType)
+        : cells,
     );
   });
   return schema.nodes.table.createChecked(

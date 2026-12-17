@@ -38,15 +38,11 @@ export const FontSize = Mark.create<FontSizeOptions>({
     return {
       size: {
         default: null,
-        parseHTML: element => {
-          const raw = (element as HTMLElement).style.fontSize;
-          if (!raw) return null;
-          // '16px' -> '16'；'1em' 等其它单位原样保留
-          return raw.replace(/px$/i, '');
-        },
         renderHTML: attrs => {
           if (!attrs.size) return null;
-          return {style: `font-size: ${attrs.size}px`};
+          const size = String(attrs.size);
+          const value = /^\d+(?:\.\d+)?$/.test(size) ? `${size}px` : size;
+          return {style: `font-size: ${value}`};
         },
       },
     };
@@ -54,7 +50,7 @@ export const FontSize = Mark.create<FontSizeOptions>({
 
   parseHTML() {
     return [
-      {style: 'font-size'},
+      {style: 'font-size', getAttrs: value => ({size: value.replace(/px$/i, '')})},
     ];
   },
 
@@ -67,6 +63,7 @@ export const FontSize = Mark.create<FontSizeOptions>({
       setFontSize:
         size =>
         ({chain}) => {
+          if (!size) return chain().unsetMark(this.name).run();
           return chain().setMark(this.name, {size}).run();
         },
       unsetFontSize:

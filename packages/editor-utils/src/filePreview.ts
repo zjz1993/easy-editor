@@ -2,8 +2,8 @@ import {BLOCK_TYPES} from './constants';
 import {Node, NodeType} from '@tiptap/pm/model';
 import {isString, size} from 'lodash-es';
 
-const judgeNodeType = types => {
-  return (node: { type: { name: any }; name: any }) => {
+const judgeNodeType = (types: string[]) => {
+  return (node: unknown) => {
     if (node instanceof Node) {
       return types.includes(node.type.name);
     }
@@ -32,10 +32,8 @@ export const isVideoExt = (ext: string) => {
   );
 };
 
-/**
- * 判断是否是可预览的图片类型(大于20M图片不能预览)
- */
-export const MAX_UPLOAD_IMAGE_SIZE = 50; //20971520;
+/** 图片预览大小上限，单位 MiB。 */
+export const MAX_UPLOAD_IMAGE_SIZE = 50;
 export const isPreviewableImage = (file: { size: number }) => {
   return file.size / 1024 / 1024 <= MAX_UPLOAD_IMAGE_SIZE;
 };

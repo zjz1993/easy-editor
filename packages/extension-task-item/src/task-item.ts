@@ -177,6 +177,7 @@ export const TaskItem = Node.create<TaskItemOptions>({
           }
 
           listItem.dataset.checked = updatedNode.attrs.checked;
+          checkbox.checked = updatedNode.attrs.checked;
           if (updatedNode.attrs.checked) {
             checkbox.setAttribute('checked', 'checked');
           } else {

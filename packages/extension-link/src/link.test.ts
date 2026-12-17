@@ -87,6 +87,30 @@ describe('链接编辑与回显', () => {
   });
 });
 
+describe('链接输入与输出策略', () => {
+  it.each(['', 'notes://record/1'])('导入不符合默认策略的地址时只保留正文 %#', href => {
+    mount(`<p>甲<a href="${href}">资料</a>乙</p>`);
+    expect(editor.getHTML()).toBe('<p>甲资料乙</p>');
+  });
+
+  it.each(['href', 'link'])('JSON 的 %s 字段也遵循自定义输出策略', key => {
+    mount({type: 'doc', content: [{type: 'paragraph', content: [
+      {type: 'text', text: '外部资料', marks: [{type: 'link', attrs: {[key]: 'https://other.example'}}]},
+    ]}]}, {isAllowedUri: href => href === url});
+    expect(links()).toEqual([['外部资料', '']]);
+    expect(editor.getHTML()).not.toContain('other.example');
+  });
+
+  it('指定协议允许导入和再次导出，默认校验沿用配置', () => {
+    mount('<p><a href="notes://record/1">资料</a></p>', {
+      protocols: ['notes'],
+      isAllowedUri: (href, ctx) => ctx.defaultValidate(href),
+    });
+    expect(links()).toEqual([['资料', 'notes://record/1']]);
+    expect(editor.getHTML()).toContain('href="notes://record/1"');
+  });
+});
+
 describe('自动识别与粘贴', () => {
   it.each(['example.org', '(example.org)', '[example.org]'])('在空格后识别 %s，排除括号', input => {
     mount('<p></p>', {defaultProtocol: 'https'});

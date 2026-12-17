@@ -180,19 +180,14 @@ export const CodeBlock = CodeBlockLowlight.extend<CodeBlockOptions>({
       ...this.parent?.(),
       Tab: ({ editor }) => {
         const { state, view } = editor;
-        //if (!isActive(state, this.name)) {
-        //  return false;
-        //}
         const { selection, tr } = state;
+        const { $from, $to } = selection;
+        if ($from.parent.type !== this.type || !$from.sameParent($to)) return false;
         const tab = '  ';
         if (selection.empty) {
           view.dispatch(tr.insertText(tab));
         } else {
-          const { $from, from, to } = selection;
-          const node = $from.node(); // code block node
-          if (node.type !== this.type) {
-            return false;
-          }
+          const node = $from.parent;
 
           const { start: selectedLineStart, end: selectedLineEnd } =
             getSelectedLineRange(selection, node);
@@ -204,33 +199,20 @@ export const CodeBlock = CodeBlockLowlight.extend<CodeBlockOptions>({
             return true;
           }
 
-          const text = node.textContent || '';
-          const lines = text.split('\n');
+          const lines = node.textContent.split('\n');
+          let added = 0;
           const newLines = lines.map((line, index) => {
-            if (
-              index >= selectedLineStart &&
-              index <= selectedLineEnd &&
-              line
-            ) {
-              return tab + line;
-            }
-            return line;
+            if (!line || index < selectedLineStart || index > selectedLineEnd) return line;
+            added += tab.length;
+            return tab + line;
           });
-          const codeBlockTextNode = $from.node(1);
-          const codeBlockTextNodeStart = $from.start(1);
-          tr.replaceWith(
-            codeBlockTextNodeStart,
-            codeBlockTextNodeStart + codeBlockTextNode.nodeSize - 2,
-            state.schema.text(newLines.join('\n')),
-          );
-          tr.setSelection(
-            TextSelection.between(
-              tr.doc.resolve(from + tab.length),
-              tr.doc.resolve(
-                to + (selectedLineEnd - selectedLineStart + 1) * tab.length,
-              ),
-            ),
-          );
+          if (!added) return true;
+          const start = $from.start();
+          tr.replaceWith(start, $from.end(), state.schema.text(newLines.join('\n')));
+          const from = selection.from + (lines[selectedLineStart] ? tab.length : 0);
+          const to = selection.to + added;
+          const backwards = selection.anchor > selection.head;
+          tr.setSelection(TextSelection.create(tr.doc, backwards ? to : from, backwards ? from : to));
           view.dispatch(tr);
         }
         return true;
