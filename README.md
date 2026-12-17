@@ -1,101 +1,83 @@
-# @textory/editor
+# Textory
 
-基于 [Tiptap](https://www.tiptap.dev/) 的模块化富文本编辑器，采用 TypeScript + pnpm workspaces 的 monorepo 架构，每个功能以独立扩展包的形式提供，可按需组合。
+Textory 是基于 [Tiptap](https://tiptap.dev/) 的 React 富文本编辑器。它可以加载 HTML 或 Tiptap JSON，编辑时同时返回两种格式，并支持导入和导出 Word 文档（`.docx`）。
 
-## 特性
-
-- **模块化**：加粗、链接、图片、表格、代码块、任务列表、大纲等都是独立的扩展包
-- **开箱即用**：直接使用 `@textory/editor` 即可获得完整编辑器，也可按需引入单个扩展
-- **React 友好**：基于 React Context 进行状态分发，提供 hooks 访问编辑器实例
-- **图片上传**：内置上传进度、粘贴上传、失败重试、自定义上传函数
-- **表格编辑**：内置浮动菜单（BubbleMenu）优化表格操作体验
-- **只输出 ESM**：构建产物仅包含 ESM，便于现代打包器 tree-shaking
+[本地运行 Demo](#本地开发) · [主包使用指南](./packages/editor-main/README.md) · [npm](https://www.npmjs.com/package/@textory/editor)
 
 ## 安装
 
+在已有的 React 18 或 19 项目中任选一条命令。项目需要支持 ESM 和 CSS 导入。
+
 ```bash
-# npm
 npm install @textory/editor
-
-# pnpm
+# 或
 pnpm add @textory/editor
-
-# yarn
+# 或
 yarn add @textory/editor
 ```
 
-`@textory/editor` 的 `dependencies` 会自动拉取所需的 `@textory/*` 子包；
-`peerDependencies`（React、React DOM、`@tiptap/*` 等）在 npm 7+/pnpm 8+ 下会自动安装。
+默认安装 npm 的 `latest` 版本。试用预发布版时，将包名换成 `@textory/editor@beta`。可以用 `npm view @textory/editor dist-tags` 查看两个标签对应的版本。
 
-本版要求 Tiptap 主线包满足 `^3.35.2`。如果项目已安装 Tiptap，请将 `core`、`pm`、`react`、`starter-kit` 和所用的官方扩展统一到同一版本。以下命令使用本仓库验证的版本。
-
-```bash
-pnpm add react react-dom @tiptap/core@3.35.2 @tiptap/pm@3.35.2 @tiptap/react@3.35.2 @tiptap/starter-kit@3.35.2
-```
-
-同时别忘了引入样式：
-
-```ts
-import '@textory/editor/theme/normal.css';
-```
-
-样式文件与 JS 代码分离，构建后通过子路径 `@textory/editor/theme/normal.css` 单独引入。如果以后多主题，扩展为 `@textory/editor/theme/dark.css` 等。
+本页对应仓库当前源码。已发布版本的 API 请以对应版本的 README 为准。当前主包要求 Tiptap `^3.35.2` 和 `docx >=9.6.1 <9.7.2`。
 
 ## 快速开始
+
+把下面的代码放进 React 项目的 `App.tsx`。主题 CSS 需要单独引入一次。编辑正文后，打开浏览器控制台查看 HTML、JSON 和标题。
 
 ```tsx
 import Editor from '@textory/editor';
 import '@textory/editor/theme/normal.css';
 
-function App() {
+export default function App() {
   return (
     <Editor
-      placeholder="请输入正文"
-      editable
-      onChange={(content, title) => {
-        console.log('HTML：', content.html);
-        console.log('JSON：', content.json);
-        console.log('标题：', title);
-      }}
-      imageProps={{
-        maxFileSize: 5 * 1024 * 1024,
-        onImageUpload: async ({ file, onSuccess, onError }) => {
-          const fd = new FormData();
-          fd.append('file', file as File);
-
-          try {
-            const res = await fetch('/api/upload', {
-              method: 'POST',
-              body: fd,
-            }).then((r) => r.json());
-
-            onSuccess?.({ data: { id: res.id, url: res.url } });
-          } catch (err) {
-            onError?.(err as any);
-          }
-        },
+      content="<p>本周计划</p><p>整理会议记录，确认下次评审时间。</p>"
+      placeholder="开始输入正文…"
+      onChange={({ html, json }, title) => {
+        console.log({ html, json, title });
       }}
     />
   );
 }
-
-export default App;
 ```
 
-## Props
+正文连续输入时，`onChange` 会在停顿约 300 毫秒后触发。失去焦点时，编辑器会立即处理尚未通知的正文变更。
 
-| 属性          | 类型                                  | 说明                                                                 |
-| ------------- | ------------------------------------- | -------------------------------------------------------------------- |
-| `content`     | `string \| JSONContent`               | 初始内容，HTML 字符串或 Tiptap JSON                                  |
-| `onChange`    | `(content: { html: string, json: JSONContent }, title: string) => void` | 内容变化回调，同时返回 HTML 与 ProseMirror JSON；`title` 为标题输入框当前值 |
-| `editable`    | `boolean`                             | 是否可编辑                                                           |
-| `placeholder` | `string`                              | 占位文本                                                             |
-| `autoFocus`   | `boolean`                             | 自动聚焦                                                             |
-| `imageProps`  | `Partial<IImageProps>`                | 图片相关配置：上传函数、文件大小限制、尺寸限制等                     |
-| `className`   | `string`                              | 外层容器类名                                                         |
-| `style`       | `CSSProperties`                       | 外层容器样式                                                         |
+## 常用功能
 
-## 包结构
+- **写作与排版**　输入 `/` 打开斜杠菜单，使用标题、引用、任务列表、代码块和表格组织正文。支持 Markdown 输入和粘贴。
+- **长文编辑**　通过大纲定位章节，查找和替换正文，统计字符数和词数。
+- **文档交换**　从工具栏导入或导出 `.docx`，通过 `exportProps` 配置导出水印。
+- **媒体与附件**　可接入自己的图片、视频和附件上传服务。
+
+## 接入指南
+
+- [保存和恢复正文、功能开关及完整 peer 依赖表](./packages/editor-main/README.md)
+- [React 组件 API](./dev/editor-demo/src/docs/api/editor.md) · [完整接入示例](./dev/editor-demo/src/sections/EditorDemo.tsx)
+- [图片上传](./dev/editor-demo/src/docs/guide/image-upload.md) · [视频上传](./dev/editor-demo/src/docs/guide/video-upload.md) · [Word 导出](./dev/editor-demo/src/docs/guide/export.md)
+- [通过 script 标签使用独立版](./dev/editor-demo/src/docs/guide/script-tag.md)
+
+## 本地开发
+
+仓库要求 Node.js ≥ 20.19，使用 pnpm 9.13.0。在仓库根目录执行以下命令。
+
+```bash
+nvm use 20.19.0
+corepack pnpm install --frozen-lockfile
+corepack pnpm build
+corepack pnpm start
+```
+
+打开终端中 Vite 输出的本地地址即可试用编辑器。首次使用 nvm 时可先执行 `nvm install 20.19.0`。
+
+| 命令 | 用途 |
+| --- | --- |
+| `corepack pnpm test` | 运行单元测试 |
+| `corepack pnpm check:external` | 检查构建依赖外置配置 |
+| `corepack pnpm --filter @textory/extension-bold build` | 单独构建加粗扩展 |
+| `corepack pnpm start:standalone` | 启动独立脚本版示例 |
+
+## 主要包
 
 | 包名                             | 目录                          | 说明                                |
 | -------------------------------- | ----------------------------- | ----------------------------------- |
@@ -113,27 +95,6 @@ export default App;
 | `@textory/extension-table`       | `packages/extension-table`    | 表格 + 浮动菜单                     |
 | `@textory/extension-task-item`   | `packages/extension-task-item` | 任务列表                            |
 
-## 本地开发
-
-```bash
-# 安装依赖
-pnpm install
-
-# 启动 demo（dev/editor-demo）
-pnpm start
-
-# 构建所有发布包
-pnpm build
-
-# 仅构建某个包
-pnpm --filter @textory/extension-bold build
-```
-
-环境要求：
-
-- Node.js ≥ 18
-- pnpm ≥ 8（推荐使用项目指定的 9.13.0）
-
 ## License
 
-ISC
+[MIT](./LICENSE)

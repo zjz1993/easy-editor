@@ -24,7 +24,7 @@
     "./outline": "./dist/outline.min.js",
     "./render": "./dist/render.min.js"
   },
-  "license": "ISC",
+  "license": "MIT",
   "publishConfig": {
     "access": "public"
   },

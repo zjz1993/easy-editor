@@ -1,5 +1,6 @@
 {
   "name": "@textory/editor",
+  "license": "MIT",
   "version": "0.1.0-beta.0",
   "private": false,
   "files": [
@@ -85,7 +86,7 @@
     "@tiptap/extension-underline": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
-    "docx": "^9.6.1",
+    "docx": ">=9.6.1 <9.7.2",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19",
     "@tiptap/markdown": "^3.35.2",

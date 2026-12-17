@@ -27,7 +27,7 @@
   ],
   "keywords": [],
   "author": "zhaojunzhe",
-  "license": "ISC",
+  "license": "MIT",
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@changesets/cli": "^2.29.8",

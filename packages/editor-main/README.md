@@ -1,127 +1,119 @@
 # @textory/editor
 
-基于 Tiptap 构建的模块化富文本编辑器，支持丰富的文本格式化和扩展功能。
-
-## 特性
-
-- **富文本编辑**: 支持标题、段落、引用、列表等基础文本格式
-- **文本样式**: 粗体、斜体、下划线、删除线、颜色、高亮
-- **媒体支持**: 图片插入、代码块语法高亮
-- **高级功能**: 表格编辑、任务列表、超链接、文本缩进、对齐方式
-- **扩展性**: 基于 Tiptap 的插件架构，易于自定义扩展
-- **国际化**: 内置 i18n 支持
-- **大纲视图**: 文档结构导航
+Textory 是基于 [Tiptap](https://tiptap.dev/) 的 React 富文本编辑器。它可以加载 HTML 或 Tiptap JSON，编辑时同时返回两种格式，并支持导入和导出 Word 文档（`.docx`）。
 
 ## 安装
 
+在已有的 React 18 或 19 项目中任选一条命令。项目需要支持 ESM 和 CSS 导入。
+
 ```bash
+npm install @textory/editor
+# 或
 pnpm add @textory/editor
+# 或
+yarn add @textory/editor
 ```
 
-### Peer Dependencies
+默认安装 npm 的 `latest` 版本。试用预发布版时，将包名换成 `@textory/editor@beta`。可以用 `npm view @textory/editor dist-tags` 查看两个标签对应的版本。
 
-需要安装以下依赖:
+## 快速开始
 
-```bash
-pnpm add react react-dom
-pnpm add @tiptap/core @tiptap/react @tiptap/starter-kit
-pnpm add @tiptap/extension-color @tiptap/extension-highlight
-pnpm add @tiptap/extension-paragraph @tiptap/extension-text-align
-pnpm add @tiptap/extension-text-style @tiptap/extension-underline
-```
-
-## 基本用法
+把下面的代码放进 React 项目的 `App.tsx`。主题 CSS 需要单独引入一次。编辑正文后，打开浏览器控制台查看 HTML、JSON 和标题。
 
 ```tsx
 import Editor from '@textory/editor';
-import type { TTextoryEditorProps } from '@textory/editor';
+import '@textory/editor/theme/normal.css';
 
-function App() {
-  const handleChange = (content: any) => {
-    console.log('Editor content:', content);
-  };
-
+export default function App() {
   return (
     <Editor
-      content={initialContent}
-      onChange={handleChange}
-      placeholder="开始输入..."
-      editable={true}
+      content="<p>本周计划</p><p>整理会议记录，确认下次评审时间。</p>"
+      placeholder="开始输入正文…"
+      onChange={({ html, json }, title) => {
+        console.log({ html, json, title });
+      }}
     />
   );
 }
 ```
 
-## API
+正文连续输入时，`onChange` 会在停顿约 300 毫秒后触发。失去焦点时，编辑器会立即处理尚未通知的正文变更。
 
-### Props
+## 常用功能
 
-| 属性 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `content` | `JSON \| string` | - | 编辑器初始内容 |
-| `onChange` | `(content: JSON) => void` | - | 内容变化回调函数 |
-| `placeholder` | `string` | `"请输入"` | 占位符文本 |
-| `editable` | `boolean` | `true` | 是否可编辑 |
-| `autoFocus` | `boolean` | - | 是否自动聚焦 |
-| `imageProps` | `ImageProps` | - | 图片配置选项 |
+- **写作与排版**　输入 `/` 打开斜杠菜单，使用标题、引用、任务列表、代码块和表格组织正文。支持 Markdown 输入和粘贴。
+- **长文编辑**　通过大纲定位章节，查找和替换正文，统计字符数和词数。
+- **文档交换**　从工具栏导入或导出 `.docx`，通过 `exportProps` 配置导出水印。
+- **媒体与附件**　可接入自己的图片、视频和附件上传服务。
 
-### ImageProps
+## 保存并恢复正文
 
-| 属性 | 类型 | 默认值 | 描述 |
-|------|------|--------|------|
-| `max` | `number` | `0` | 最大图片数量 (0 为无限制) |
-| `minWidth` | `number` | `100` | 最小图片宽度 (px) |
-| `minHeight` | `number` | `100` | 最小图片高度 (px) |
+下面的示例把正文作为 JSON 保存在当前浏览器。通过 `onEditorReady` 获取编辑器实例，点击「保存正文」时调用 `getJSON()` 读取当前文档，无需等待 `onChange`。刷新页面即可恢复正文。
 
-## 内置扩展
+```tsx
+import { useRef, useState } from 'react';
+import Editor from '@textory/editor';
+import '@textory/editor/theme/normal.css';
 
-编辑器默认包含以下扩展:
+const draftKey = 'textory:meeting-notes';
 
-- **文本格式**: Bold, Italic, Underline, Strike, Color, Highlight
-- **块级元素**: Heading, Paragraph, Blockquote, Horizontal Rule
-- **列表**: Bullet List, Ordered List, Task List
-- **媒体**: Image, Code Block (语法高亮)
-- **表格**: 支持调整大小、气泡菜单编辑
-- **其他**: Link, Indent, Text Align, Placeholder
+export default function App() {
+  const readBody = useRef<(() => string) | null>(null);
+  const [initialContent] = useState(() => {
+    const draft = localStorage.getItem(draftKey);
+    return draft ? JSON.parse(draft) : '<p>会议记录</p>';
+  });
 
-## 开发
+  function save() {
+    const body = readBody.current?.();
+    if (body) localStorage.setItem(draftKey, body);
+  }
 
-### 本地开发
-
-```bash
-# 开发模式
-pnpm dev
-
-# 构建
-pnpm build
-
-# 清理
-pnpm clean
+  return (
+    <>
+      <button type="button" onClick={save}>保存正文</button>
+      <Editor
+        content={initialContent}
+        onEditorReady={(editor) => {
+          readBody.current = () => JSON.stringify(editor.getJSON());
+        }}
+      />
+    </>
+  );
+}
 ```
 
-### 项目结构
+示例在浏览器端运行，使用固定的草稿键。编辑多篇文档时，请按文档 ID 区分存储键。如果还需要保存标题，通过 `titleProps.onTitleChange` 单独记录标题变化。
 
-```
-src/
-├── index.ts              # 导出入口
-├── root.tsx              # 主编辑器组件
-├── BulletList/           # 自定义列表实现
-├── components/           # UI 组件
-├── extension/            # 自定义扩展
-├── hooks/                # React Hooks
-├── node/                 # 节点定义
-├── utils/                # 工具函数
-└── views/                # 视图组件
-```
+## 常用属性
 
-## 依赖
+| 属性 | 说明 |
+| --- | --- |
+| `content` | 初始正文，接受 HTML 字符串或 Tiptap 的 `JSONContent` 对象。 |
+| `onChange` | `(content: { html: string, json: JSONContent }, title: string) => void`。正文变更时，第二个参数传递标题。 |
+| `title`、`titleProps` | 设置文档标题和标题输入框行为。 |
+| `editable` | 传入 `false` 以只读模式展示正文。 |
+| `placeholder`、`autoFocus` | 设置空文档提示和自动聚焦。 |
+| `imageProps`、`videoProps`、`fileProps` | 分别配置图片、视频和附件上传。 |
+| `onCharacterCount` | 接收 `{ characters, words }`，需要启用字数统计。 |
+| `features` | 传入功能开关，例如 `features={{ outline: false, searchReplace: false }}`。 |
 
-该包依赖以下内部包:
+功能默认启用。可配置的键有 `outline`、`importWord`、`textBubbleToolbar`、`fileUpload`、`videoUpload`、`characterCount`、`markdown` 和 `searchReplace`。开关在挂载时生效。运行时切换前请保存正文，再用新的 React `key` 重新挂载。
 
-- `@textory/context` - 编辑器上下文和状态管理
-- `@textory/editor-common` - 共享工具和常量
-- `@textory/editor-toolbar` - 工具栏组件
-- `@textory/extension-*` - 各类扩展包
+主包导出 `TTextoryEditorProps`、`EditorRef` 和 `FeatureFlags` 类型。需要从外部按钮操作 Word 文档时，可以通过组件引用调用 `ref.current?.import(file)` 或 `ref.current?.export()`。
+
+## 依赖兼容性
+
+已有项目请保持 React 和 React DOM 版本一致，并将 Tiptap 主线包对齐到同一版本。npm 7+ 和 pnpm 8+ 在默认配置下会尝试自动安装缺失的 peer 依赖。如果关闭了自动安装，可以按下表补齐主包直接声明的 `peerDependencies`。
+
+| 依赖 | 支持的版本 |
+| --- | --- |
+| `react`、`react-dom` | `^18` 或 `^19` |
+| `docx` | `>=9.6.1 <9.7.2` |
+| `@tiptap/core`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/markdown`、`@tiptap/react` | `^3.35.2` |
+| `@tiptap/extension-horizontal-rule`、`@tiptap/extension-unique-id`、`@tiptap/extension-color`、`@tiptap/extension-highlight`、`@tiptap/extension-paragraph`、`@tiptap/extension-text-align`、`@tiptap/extension-text-style`、`@tiptap/extension-underline` | `^3.35.2` |
+
+本版在 Node.js 20.19 下验证过 `docx@9.7.1`。从 `docx@9.7.2` 开始，其依赖的 `nanoid` 6 要求更高版本的 Node.js。项目已直接安装较新 `docx` 时，请先核对其他功能的版本要求。
 
 ## License
 

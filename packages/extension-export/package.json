@@ -1,5 +1,6 @@
 {
   "name": "@textory/extension-export",
+  "license": "MIT",
   "version": "0.0.1",
   "private": false,
   "module": "dist/index.mjs",
@@ -24,7 +25,7 @@
   },
   "peerDependencies": {
     "@tiptap/core": "^3.35.2",
-    "docx": "^9.6.1",
+    "docx": ">=9.6.1 <9.7.2",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19"
   },
@@ -37,7 +38,7 @@
     "@tiptap/core": "^3.35.2",
     "@types/react": "^18",
     "@types/react-dom": "^18",
-    "docx": "^9.6.1",
+    "docx": ">=9.6.1 <9.7.2",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
   }
