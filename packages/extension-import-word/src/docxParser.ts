@@ -37,7 +37,7 @@ class DocxParser {
   private readonly domParser = new DOMParser();
   private readonly options?: DocxToHTMLOptions;
 
-  /** rId -> media path inside the zip (e.g. "word/media/image1.png"). */
+  /** rId -> internal media path or external hyperlink. */
   private readonly rels = new Map<string, string>();
   /** numId -> abstractNumId. */
   private readonly numIdToAbstract = new Map<number, number>();
@@ -100,6 +100,13 @@ class DocxParser {
       const id = rel.getAttribute('Id');
       const target = rel.getAttribute('Target');
       if (!id || !target) continue;
+      if (rel.getAttribute('TargetMode') === 'External') {
+        // External URLs are not relative to word/document.xml.
+        if (rel.getAttribute('Type')?.endsWith('/hyperlink') && /^(https?:|mailto:|tel:)/i.test(target)) {
+          this.rels.set(id, target);
+        }
+        continue;
+      }
       const normalized = target.startsWith('/')
         ? target.slice(1)
         : target.startsWith('word/')
@@ -278,6 +285,7 @@ class DocxParser {
     for (const child of Array.from(hyperlink.children)) {
       if (child.localName === 'r') inner.push(this.parseRun(child));
     }
+    if (!target) return inner.join('');
     const href = escapeAttr(target);
     return `<a href="${href}">${inner.join('')}</a>`;
   }

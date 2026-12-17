@@ -789,6 +789,9 @@ importers:
       docx:
         specifier: '>=9.6.1 <9.7.2'
         version: 9.6.1
+      jszip:
+        specifier: ^3.10.1
+        version: 3.10.1
       tsup:
         specifier: ^8.5.1
         version: 8.5.1(@swc/core@1.16.1)(postcss@8.5.26)(typescript@6.0.3)(yaml@2.9.0)
