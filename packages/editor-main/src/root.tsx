@@ -63,7 +63,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
   } = mergedProps;
 
   // onChange 防抖管线（须在 useTiptapWithSync 之前：onUpdate 需要 handleEditorUpdate）
-  const {contentRef, titleContentRef, handleEditorUpdate, flushOnChange} =
+  const {readContent, titleContentRef, handleEditorUpdate, flushOnChange} =
     useOnChangePipeline(mergedProps.onChange);
   const {
     isSearchOpen,
@@ -121,7 +121,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
       flushOnChange(editor);
       return {
         title: titleContentRef.current,
-        content: contentRef.current,
+        content: readContent(editor),
       }
     },
     export: (options: ExportOptions = {}) => {
@@ -139,14 +139,12 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
       });
     },
     import: handleImportFile,
-    // titleContentRef/contentRef 由 useOnChangePipeline 返回（引用恒定），
-    // 显式列入以通过 exhaustive-deps 静态检查
   }), [
     editor,
     mergedProps.title,
     handleImportFile,
     flushOnChange,
-    contentRef,
+    readContent,
     titleContentRef,
   ]);
 

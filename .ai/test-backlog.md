@@ -1,6 +1,6 @@
 # 单元测试补测追踪清单
 
-测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。当前全局覆盖率约 1.7%，`pnpm test:coverage` 会因 80% 门槛失败，属预期倒逼机制。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
+测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 16.76%，分支覆盖率为 13.28%，函数覆盖率为 19.56%，语句覆盖率为 16.40%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
 
 ## 优先级（P0 最高）
 
@@ -22,6 +22,8 @@
 
 ### P2 — React 组件（RTL）
 
+- [x] `editor-main/src/save.test.tsx` — 保存与回显，覆盖 getData、标题编辑、防抖和失焦、卸载时的通知
+
 - [ ] `editor-toolbar` — 工具栏按钮激活状态
 - [ ] `editor-main/src/components/*` — CharacterCount 等
 - [ ] `editor-common-ui` — Button / InputNumber / Modal / Message / Popover 等基础组件
@@ -40,3 +42,4 @@
 | 2026-08-19 | `extension-outline/src/OutlineExtension.test.ts` | 局部 | 大纲初始计算（含嵌套）、防抖重算、destroy 清理（配合 P1-2/P2-1 性能修复） |
 | 2026-09-29 | `extension-slash-command/src/SlashCommandRegistry.test.ts` | 局部 | 注册表搜索：visible 过滤、字面/intl 解析标题匹配、keywords 命中、前缀优先排序、空结果（配合 slash 菜单评审修复） |
 | 2026-12-15 | `extension-image/src/pasteImages.test.ts` | 局部 | 未挂载工具栏时粘贴图片、企微图文顺序、读取权限、上传回调和编辑状态保护 |
+| 2026-12-17 | `editor-main/src/save.test.tsx` | useOnChangePipeline 行 100%，分支 75% | 新增 11 个回归用例，修复直接保存旧文档时正文为空的问题，覆盖 HTML 和 JSON、仅改标题、静默替换、连续输入后立即保存及重新打开。全量 139 个测试通过。 |

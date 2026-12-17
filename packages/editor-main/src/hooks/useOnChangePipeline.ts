@@ -9,8 +9,8 @@ import type {Editor as TiptapEditor, EditorEvents, JSONContent} from '@tiptap/co
 const ON_CHANGE_DEBOUNCE_MS = 300;
 
 export interface OnChangePipeline {
-  /** 最新一次序列化的正文，getData() 直接读 */
-  contentRef: {current: {html: string; json: JSONContent}};
+  /** 按当前文档读取正文，不触发 onChange */
+  readContent: (ed: TiptapEditor) => {html: string; json: JSONContent};
   /** DocTitle 输入的最新标题，getData()/onChange 第二参数用 */
   titleContentRef: {current: string};
   /** 接给 useTiptapWithSync 的 onUpdate；防抖 300ms 后统一序列化 emit */
@@ -24,7 +24,7 @@ export interface OnChangePipeline {
  *
  * 从 root.tsx 抽出的职责域：
  * - 打字期间只置 pending + 重置 timer，停顿 300ms 后才执行 getHTML/toJSON
- * - contentRef/titleContentRef 缓存最新序列化结果，供 EditorRef.getData 读取
+ * - readContent 与通知共用同一份文档快照，供 EditorRef.getData 读取
  * - 注意：不能在 composition 期间强制 flush，否则会打断 IME
  *
  * blur / 卸载的 flush 兜底在 useFlushOnChangeOnBlur（依赖 editor 实例，
@@ -33,7 +33,18 @@ export interface OnChangePipeline {
 export function useOnChangePipeline(
   onChange: ((content: {json: JSONContent; html: string}, title: string) => void) | undefined,
 ): OnChangePipeline {
-  const contentRef = useRef<{html: string; json: JSONContent}>({html: '', json: {}});
+  const snapshot = useRef<{
+    doc: TiptapEditor['state']['doc'];
+    content: {html: string; json: JSONContent};
+  } | null>(null);
+  const readContent = useCallback((ed: TiptapEditor) => {
+    // ProseMirror 文档不可变。首次读取和静默替换都可能没有 update 事件。
+    const doc = ed.state.doc;
+    if (snapshot.current?.doc === doc) return snapshot.current.content;
+    const content = {html: ed.getHTML(), json: doc.toJSON()};
+    snapshot.current = {doc, content};
+    return content;
+  }, []);
   const titleContentRef = useRef('');
   // timer + pending 标记 + 最新回调引用（避免闭包过期）
   const onChangeTimerRef = useRef<number | undefined>(undefined);
@@ -52,10 +63,8 @@ export function useOnChangePipeline(
     if (!onChangePendingRef.current) return;
     onChangePendingRef.current = false;
     if (ed.isDestroyed) return;
-    const content = {html: ed.getHTML(), json: ed.state.doc.toJSON()};
-    contentRef.current = content;
-    onChangeRef.current?.(content, titleContentRef.current);
-  }, []);
+    onChangeRef.current?.(readContent(ed), titleContentRef.current);
+  }, [readContent]);
 
   const handleEditorUpdate = useCallback(
     ({editor}: EditorEvents['update']) => {
@@ -69,7 +78,7 @@ export function useOnChangePipeline(
     [flushOnChange],
   );
 
-  return {contentRef, titleContentRef, handleEditorUpdate, flushOnChange};
+  return {readContent, titleContentRef, handleEditorUpdate, flushOnChange};
 }
 
 /**
