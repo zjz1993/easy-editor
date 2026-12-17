@@ -10,6 +10,10 @@ const packageDirs: Record<string, string> = {
   'editor-common-ui': 'editor-common-ui',
   'editor-toolbar': 'editor-toolbar',
   'editor-utils': 'editor-utils',
+  'extension-upload': 'extension-upload',
+  'extension-image': 'extension-image',
+  'extension-video': 'extension-video',
+  'extension-file': 'extension-file',
 };
 
 const alias = Object.entries(packageDirs).map(([name, dir]) => ({

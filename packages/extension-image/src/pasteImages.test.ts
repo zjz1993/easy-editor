@@ -1,6 +1,7 @@
 import {Editor, Node} from '@tiptap/core';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {IImagePropsUploadOption} from '@textory/context';
+import {UploadExtension, uploadPluginKey} from '@textory/extension-upload';
 import AttachmentExtension from './Attachment.ts';
 import {pasteImages} from './pasteImages.ts';
 
@@ -34,6 +35,7 @@ beforeEach(() => {
       Node.create({name: 'paragraph', content: 'inline*', group: 'block', renderHTML: () => ['p', 0]}),
       Node.create({name: 'text', group: 'inline'}),
       AttachmentExtension,
+      UploadExtension,
     ],
   });
 });
@@ -43,6 +45,64 @@ afterEach(() => {
 });
 
 describe('image paste without a mounted toolbar', () => {
+  it('cleans up failed uploads and ignores late progress after retrying with the same filename', async () => {
+    const requests: IImagePropsUploadOption[] = [];
+    const options = {
+      onImageUpload: (request: IImagePropsUploadOption) => { requests.push(request); },
+      onImageStartUpload: vi.fn(),
+      onImageEndUpload: vi.fn(),
+    };
+    const progress = () => uploadPluginKey.getState(editor.state)?.progressMap;
+    pasteImages(editor, options, paste('', ['same.png']));
+    const firstKey = editor.state.doc.firstChild!.firstChild!.attrs.uploadKey;
+    requests[0].onProgress?.({percent: 42});
+    expect(progress()).toEqual({[firstKey]: 42});
+    requests[0].onError?.(new Error('offline'));
+    await vi.waitFor(() => expect(options.onImageEndUpload).toHaveBeenCalledOnce());
+    expect(progress()).toEqual({});
+    expect(editor.state.doc.firstChild!.firstChild!.attrs.isError).toBe(true);
+
+    editor.commands.clearContent();
+    pasteImages(editor, options, paste('', ['same.png']));
+    const retryKey = editor.state.doc.firstChild!.firstChild!.attrs.uploadKey;
+    expect(retryKey).not.toBe(firstKey);
+    requests[0].onProgress?.({percent: 95});
+    requests[0].onSuccess?.({data: '/stale.png'});
+    requests[1].onProgress?.({percent: 18});
+    expect(progress()).toEqual({[retryKey]: 18});
+    requests[1].onSuccess?.({data: {url: '/retry.png'}});
+    await vi.waitFor(() => expect(options.onImageEndUpload).toHaveBeenCalledTimes(2));
+    expect(options.onImageStartUpload).toHaveBeenCalledTimes(2);
+    expect(editor.state.doc.firstChild!.firstChild!.attrs).toMatchObject({src: '/retry.png', isError: false});
+    expect(progress()).toEqual({});
+  });
+
+  it('keeps edits made after deleting a pending image and removes its progress', async () => {
+    const onImageEndUpload = vi.fn();
+    let request: IImagePropsUploadOption;
+    pasteImages(editor, {onImageUpload: option => { request = option; }, onImageEndUpload},
+      paste('', ['deleted.png']));
+    editor.commands.setContent({type: 'doc', content: [
+      {type: 'paragraph', content: [{type: 'text', text: 'new draft'}]},
+    ]});
+    request!.onSuccess?.({data: '/late.png'});
+    await vi.waitFor(() => expect(onImageEndUpload).toHaveBeenCalledOnce());
+    expect(content()).toBe('new draft');
+    expect(uploadPluginKey.getState(editor.state)?.progressMap).toEqual({});
+  });
+
+  it('does not dispatch progress or completion transactions after destruction', async () => {
+    let request: IImagePropsUploadOption;
+    pasteImages(editor, {onImageUpload: option => { request = option; }}, paste('', ['pending.png']));
+    const dispatch = vi.spyOn(editor.view, 'dispatch');
+    editor.destroy();
+    dispatch.mockClear();
+    request!.onProgress?.({percent: 75});
+    request!.onSuccess?.({data: '/late.png'});
+    await Promise.resolve();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('restores WeCom text from a trusted file-only paste and fills the one empty line', async () => {
     readText.mockResolvedValue('标题\r\n甲\r\n\r\n乙');
     const event = paste();
