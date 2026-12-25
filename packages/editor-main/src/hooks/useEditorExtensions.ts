@@ -91,7 +91,11 @@ export function useEditorExtensions(
         horizontalRule: false,
       }),
       Bold,
-      UniqueID.configure({
+      // Textory seeds supply IDs atomically. The default synced listener would also
+      // write a local empty paragraph on read-only clients or after a failed seed.
+      (extra.some(ext => ext.name === 'textoryCollab')
+        ? UniqueID.extend({onCreate() {}})
+        : UniqueID).configure({
         types: 'all',
       }),
       HorizontalRule.extend({

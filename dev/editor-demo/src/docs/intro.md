@@ -23,6 +23,7 @@ description: Textory 文档首页
 | --- | --- |
 | [快速开始](/docs/guide/start) | 第一次接入 Textory 的开发者 |
 | [基本用法](/docs/guide/usage) | 想了解常用 props 的开发者 |
+| [多人协同编辑](/docs/guide/collaboration) | 查看双端示例，接入 Y.Doc 和同步服务 |
 | [扩展包接入](/docs/guide/extensions) | 想按需开启/关闭扩展的开发者 |
 | [图片上传](/docs/guide/image-upload) | 想自定义图片上传通道的开发者 |
 | [文件上传](/docs/guide/file-upload) | 想接入文件附件的开发者 |
@@ -59,6 +60,7 @@ render(
 | 包名 | 用途 |
 | --- | --- |
 | `@textory/editor` | 主入口，组合所有扩展 |
+| `@textory/editor-collab` | 可选 React 协同组件、Hook 和 Yjs 派生函数 |
 | `@textory/context` | React Context、类型、hooks |
 | `@textory/editor-common` | 共享工具、常量、通用组件 |
 | `@textory/editor-toolbar` | 模块化工具栏 |

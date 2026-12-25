@@ -124,3 +124,17 @@ type FeatureFlags = Partial<Record<FeatureName, boolean>>;
 - 类型与实现一同导出
 - 函数组件使用 `FC` 泛型
 - 为 props 定义清晰的 interface
+
+## 协同类型
+
+从 `@textory/editor-collab` 导入。见[接入示例](/docs/guide/collaboration)。
+
+| 类型 | 约定 |
+| --- | --- |
+| `CollabProvider` | 提供 `awareness`、布尔 `synced` 和 `on/off`。监听 synced 与 status，支持布尔或 `{state}` 同步事件。 |
+| `CollabUser` | 名称 name，可选 avatarUrl 和 color |
+| `UseCollaborationOptions` | 必传 doc、provider。可选 user、field、editable、seedContent、seedTitle、transformContent、onSeedError |
+| `UseCollaborationResult` | extensions、editorKey、canEdit、hasSynced、status、peers、title、pendingTitle 和 applyTitleInput |
+| `CollabEditorProps` | 组合协同选项和基础编辑器属性，剔除 content、title、extensions，增加可选 presence |
+| `CollabPeer` | clientId、user、isCurrentUser、canEdit |
+| `CollabConnectionStatus` | connecting、synced、reconnecting、disconnected |

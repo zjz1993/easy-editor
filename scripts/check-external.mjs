@@ -18,6 +18,9 @@ const rootDir = join(__dirname, '..');
 const MUST_EXTERNAL = [
   'react',
   'react-dom',
+  'yjs',
+  'y-protocols',
+  'lib0',
   'use-sync-external-store',
   '@tiptap/core',
   '@tiptap/react',

@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 // 将 @textory/* 内部包解析到源码，测试无需先 build
 const packageDirs: Record<string, string> = {
   editor: 'editor-main',
+  'editor-collab': 'editor-collab',
   context: 'editor-context',
   styles: 'editor-style',
   'editor-common': 'editor-common',

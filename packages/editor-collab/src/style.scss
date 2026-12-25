@@ -1,0 +1,106 @@
+@use 'sass:list';
+@use '../../editor-style/src/colors/colors' as c;
+
+:root {
+  @each $color in c.$collab-palette {
+    --textory-peer-#{list.index(c.$collab-palette, $color) - 1}: #{$color};
+  }
+}
+
+.textory-presence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  min-height: 36px;
+  color: c.$primary-black;
+  border-bottom: 1px solid c.$border-grey;
+  font: 12px/1.3 system-ui, sans-serif;
+  ul {
+    display: flex;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    position: relative;
+    place-items: center;
+    border: 2px solid c.$primary-white;
+    background: c.$primary-black;
+    color: c.$primary-white;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    box-sizing: content-box;
+    & + li {
+      margin-left: -5px;
+    }
+    &:hover {
+      z-index: 2;
+    }
+    &:has(small) {
+      margin-right: 7px;
+    }
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+  small {
+    position: absolute;
+    bottom: -4px;
+    right: -6px;
+    background: c.$primary-black;
+    padding: 0 2px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  [role='status']::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    display: inline-block;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: c.$primary-grey;
+  }
+  [data-status='synced']::before {
+    background: c.$primary-green;
+  }
+  [data-status='reconnecting']::before {
+    background: c.$primary-yellow;
+  }
+  [data-status='disconnected']::before {
+    background: c.$primary-red;
+  }
+}
+// Reserve space for the label when the cursor is on the first line.
+.textory .textory-body .ProseMirror.textory-collab-body {
+  padding-top: 14px;
+}
+.textory-collab-caret {
+  position: relative;
+  border-left: 2px solid var(--peer);
+  margin-left: -1px;
+  margin-right: -1px;
+  pointer-events: none;
+  &__label {
+    position: absolute;
+    z-index: 1;
+    left: -2px;
+    bottom: 100%;
+    padding: 2px 5px;
+    font: 11px/1.25 system-ui, sans-serif;
+    white-space: nowrap;
+    color: c.$primary-white;
+    background: var(--peer);
+    border-radius: 4px 4px 4px 0;
+  }
+}
+.textory-collab-selection {
+  background: color-mix(in srgb, var(--peer) 22%, transparent);
+}

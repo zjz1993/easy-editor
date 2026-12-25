@@ -7,6 +7,7 @@ import { IntlComponent } from '@textory/editor-common';
 type TDocTitleProps = {
   autoFocus?: boolean;
   disabled?: boolean;
+  controlled?: boolean;
   renderStatus?: () => ReactElement;
   title?: string;
   maxLength?: number;
@@ -20,6 +21,7 @@ type TDocTitleProps = {
 const DocTitle: FC<TDocTitleProps> = ({
   autoFocus,
   disabled,
+  controlled,
   renderStatus,
   title,
   maxLength,
@@ -45,10 +47,11 @@ const DocTitle: FC<TDocTitleProps> = ({
           placeholder={placeholder}
           disabled={disabled}
           value={title}
+          controlled={controlled}
           maxLength={maxLength}
           onChange={(value, before) => {
             onTitleInput?.(value, before);
-            onChange?.(value);
+            if (!controlled) onChange?.(value);
           }}
           onFocus={onFocus}
           onBlur={onBlur}

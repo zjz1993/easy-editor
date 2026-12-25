@@ -20,6 +20,9 @@ export default defineConfig({
   external: [
     "react",
     "react-dom",
+    "yjs", /^yjs\//,
+    "y-protocols", /^y-protocols\//,
+    "lib0", /^lib0\//,
     /^@tiptap\/.*/,
     /^@textory\/.*/,
     // ⭐️ 必须加

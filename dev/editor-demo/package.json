@@ -12,6 +12,10 @@
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
     "@textory/editor": "workspace:^",
+    "@textory/editor-collab": "workspace:^",
+    "@textory/editor-common": "workspace:^",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.32",
     "@textory/styles": "workspace:^",
     "fast-glob": "^3.3.2",
     "minisearch": "^7.2.0",

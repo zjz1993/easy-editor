@@ -77,6 +77,7 @@ const getPkgName = (path: string) => {
 };
 
 const alias = [
+  { find: /^@textory\/editor-collab\/style\.css$/, replacement: resolve(repoRoot, 'packages/editor-collab/src/style.scss') },
   // for less import
   { find: /^~/, replacement: '' },
   ...fg

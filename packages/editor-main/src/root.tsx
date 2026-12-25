@@ -1,5 +1,5 @@
 import {MessageContainer} from '@textory/editor-common';
-import {get, isUndefined} from 'lodash-es';
+import {get} from 'lodash-es';
 import {EditorToolbar} from '@textory/editor-toolbar';
 import cx from 'classnames';
 import {forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState} from 'react';
@@ -94,7 +94,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
       fileUploader,
       videoUploader,
     },
-    autofocus: !isUndefined(autoFocus) ? 'end' : undefined,
+    autofocus: autoFocus ? 'end' : undefined,
     extensions,
     content,
     transformContent,
@@ -103,6 +103,12 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
   });
 
   const isEditable = useIsEditable(editor);
+  const hasSharedTitle = extensions.some(ext => ext.name === 'textoryCollab');
+  useEffect(() => {
+    if (!hasSharedTitle) return;
+    titleContentRef.current = title ?? '';
+    if (editor?.storage.docMeta) editor.storage.docMeta.title = title ?? '';
+  }, [hasSharedTitle, title, editor, titleContentRef]);
 
   // onChange 防抖兜底（须在 useTiptapWithSync 之后：依赖 editor 实例）
   useFlushOnChangeOnBlur(editor, flushOnChange);
@@ -186,6 +192,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
         {get(mergedProps,'titleProps.showTitle') && (
           <DocTitle
             {...mergedProps.titleProps}
+            controlled={hasSharedTitle}
             disabled={mergedProps.titleProps?.canEditTitle === false}
             title={title}
             autoFocus={autoFocus}

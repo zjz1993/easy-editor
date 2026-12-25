@@ -1,0 +1,46 @@
+@use '../../../../packages/editor-style/src/colors/colors' as c;
+
+.collab-demo {
+  min-height: 100vh;
+  background: c.$background-grey;
+  padding: clamp(14px, 3vw, 48px);
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0 0 6px;
+  }
+  header p,
+  header label {
+    font-size: 14px;
+    margin: 0;
+  }
+  header label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  header input {
+    accent-color: c.$primary-color;
+  }
+  &__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+    gap: 18px;
+    > section {
+      min-width: 0;
+      background: c.$primary-white;
+      border: 1px solid c.$border-color;
+      border-radius: 10px;
+    }
+    .textory {
+      height: max(440px, calc(100vh - 245px));
+    }
+  }
+}

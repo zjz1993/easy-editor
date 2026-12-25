@@ -339,3 +339,7 @@ function remapLinkAttr(node) {
 
 完整类型见 [类型定义](/docs/api/types)。
 
+
+## 协同组件
+
+`@textory/editor-collab` 的 `CollabEditor` 沿用 `EditorRef`。必传 `doc`、`provider`。以 `seedContent`、`seedTitle` 初始化空白文档，组件管理 `extensions`、`content` 和 `title`。参见[协同接入](/docs/guide/collaboration)。

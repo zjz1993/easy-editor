@@ -137,3 +137,7 @@ Markdown 粘贴 / 输入支持。由 `features.markdown` 门控（默认开启�
 - 默认导出配置好的 Extension
 - `peerDependencies` 仅声明 `@tiptap/core` 与具体用到的 Tiptap 扩展
 - 扩展 `name` 与 `@textory/editor-common` 的 `BLOCK_TYPES` 常量保持一致
+
+## 协同扩展
+
+`@textory/editor-collab` 导出的 `useCollaboration` 提供同步和光标扩展。创建期传给 `Editor`，用 `editorKey` 切换会话。详细用法见[多人协同编辑](/docs/guide/collaboration)。

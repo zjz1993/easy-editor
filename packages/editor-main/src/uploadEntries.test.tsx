@@ -15,7 +15,7 @@ import InsertGroupButton from '../../editor-toolbar/src/components/InsertGroupBu
 import type {mediaUpload} from '../../editor-toolbar/src/utils/mediaUpload';
 
 type Entry = ReturnType<typeof mediaUpload> & {uploaderKey?: string};
-type MenuItem = {label: ReactNode; children?: MenuItem[]};
+type MenuItem = {key: string; label: ReactNode; children?: MenuItem[]};
 const entries = vi.hoisted(() => new Map<string, Entry>());
 
 // Replace only the menu presentation and transport. Drive callbacks wired by the actual buttons.
@@ -30,8 +30,8 @@ vi.mock('@textory/editor-common', async importOriginal => ({
 }));
 vi.mock('../../editor-toolbar/src/components/Menu', () => ({
   default: ({options}: {options: MenuItem[]}) => <>
-    {options.flatMap(item => item.children ?? [item]).map((item, i) =>
-      <div key={i}>{item.label}</div>)}
+    {options.flatMap(item => item.children ?? [item]).map(item =>
+      <div key={item.key}>{item.label}</div>)}
   </>,
 }));
 vi.mock('../../editor-toolbar/src/components/ToolbarItemButtonWrapper', () => ({

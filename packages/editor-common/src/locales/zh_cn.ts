@@ -101,8 +101,24 @@ export default {
   'fontsize.default': '默认',
   'image.preview.rotate.right': '向右旋转',
 
-  // ===== 通用上传组件 =====
+  // ===== 多人协同 =====
+  'collab.demo.heading': '协同编辑预览',
+  'collab.demo.hint': '两个独立文档在此页面同步，刷新后会重置。',
+  'collab.demo.grant': '允许右侧编辑',
+  'collab.demo.left': '林夏',
+  'collab.demo.right': '陈川',
+  'collab.demo.title': '团队周会记录',
+  'collab.demo.body': '试着修改这段文字，另一侧会同步显示。',
+  'collab.status.connecting': '连接中…',
+  'collab.status.synced': '已同步',
+  'collab.status.reconnecting': '重连中…',
+  'collab.status.disconnected': '连接已断开，重连后同步',
+  'collab.title.retry': '标题已更新，请复制本次输入，重新同步后再试。',
+  'collab.user.anonymous': '访客',
+  'collab.user.readonly': '只读',
+  'collab.user.online': '在线成员',
   'collab.media.uploading': '上传中…',
+  // ===== 通用上传组件 =====
   'image.load.failed': '图片加载失败',
   'upload.button.text': '点击上传',
   'upload.error.invalid.format': '上传附件格式不符合',

@@ -1,5 +1,6 @@
 import {BubbleMenuPlugin, type BubbleMenuPluginProps,} from '@tiptap/extension-bubble-menu';
 import type React from 'react';
+import {createPortal} from 'react-dom';
 import {useEffect, useRef, useState} from 'react';
 
 type Optional<T, K extends keyof T> = Pick<Partial<T>, K> & Omit<T, K>;
@@ -25,7 +26,11 @@ export const BubbleMenu = (props: BubbleMenuProps) => {
     className,
     shouldShow = null,
   } = props;
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  // The plugin moves this element between parents. React owns only its children.
+  const [element] = useState(() => document.createElement('div'));
+  useEffect(() => {
+    element.className = className ?? '';
+  }, [className, element]);
 
   // 保存淡出 setTimeout 句柄，便于 onShow 取消。
   // Tiptap plugin 的 hide() 会立刻 element.remove()，淡出动画来不及播。
@@ -39,9 +44,9 @@ export const BubbleMenu = (props: BubbleMenuProps) => {
   const hasBeenShownRef = useRef(false);
 
   useEffect(() => {
-    if (!element) {
-      return;
-    }
+    element.style.visibility = 'hidden';
+    element.style.position = 'absolute';
+    element.style.opacity = '0';
 
     if (editor.isDestroyed || !editor.isEditable) {
       return;
@@ -102,25 +107,15 @@ export const BubbleMenu = (props: BubbleMenuProps) => {
 
     editor.registerPlugin(plugin);
     return () => {
+      hasBeenShownRef.current = false;
       if (fadeOutTimerRef.current) {
         clearTimeout(fadeOutTimerRef.current);
         fadeOutTimerRef.current = null;
       }
-      editor.unregisterPlugin(pluginKey);
+      if (!editor.isDestroyed) editor.unregisterPlugin(pluginKey);
+      element.remove();
     };
   }, [editor, element, shouldShow]);
 
-  return (
-    <>
-      {editor.isEditable && (
-        <div
-          ref={setElement}
-          className={className}
-          style={{visibility: 'hidden', opacity: '0', position: 'absolute'}}
-        >
-          {props.children}
-        </div>
-      )}
-    </>
-  );
+  return createPortal(props.children, element);
 };
