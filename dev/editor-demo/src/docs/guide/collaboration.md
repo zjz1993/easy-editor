@@ -39,6 +39,28 @@ corepack pnpm start:collab
 
 > 本机示例没有账号鉴权。页面中的编辑权限开关用于体验客户端行为。生产服务需要单独校验每次加入、写入和迁移的权限。静态托管只提供同页演示，联网模式需要自行配置 WebSocket 和 HTTP 路由。
 
+## Playwright 自动回归
+
+首次运行先按上文安装依赖并构建工作区。测试需要 Node 22+，以下命令使用本机 Chrome。安装过 Playwright Chromium 时可以省略 `PLAYWRIGHT_CHANNEL=chrome`。
+
+```bash
+nvm use 24.18.0
+corepack pnpm run test:collab-types
+PLAYWRIGHT_PORT=5183 PLAYWRIGHT_CHANNEL=chrome corepack pnpm run test:collab
+```
+
+命令自动启动测试页面和参考服务。保持 5183 和 12366 端口空闲即可，日常使用的 5173、12365 服务可以继续运行。每个联网用例使用随机房间，快照保存在 `dev/collab-server/.data/e2e/`。测试结束后，Playwright 会停止自己启动的服务。
+
+| 测试文件（位于 `test/`） | 检查内容 |
+| --- | --- |
+| `collaboration.spec.ts` | 两个独立浏览器上下文并发输入、标题冲突、按人撤销与重做、光标、在线成员、权限、断线重连、初始化重试、迁移、复杂内容、刷新恢复及大文档输入耗时 |
+| `standalone-collab.spec.ts` | 脚本顺序和前置依赖、普通与协同实例共存、双端同步和销毁，以及图片、视频、附件上传 |
+| `input.spec.ts`、`toolbar.spec.ts`、`undo-redo.spec.ts` | 普通编辑器输入、加粗、撤销和重做 |
+
+上传用例通过公开的 `upload` 选项接入测试服务，从工具栏选择文件，再由 Playwright 拦截文件请求。测试先暂停响应，检查远端占位和两端 JSON、HTML 中的本地地址隔离，再返回文件 URL，核对最终内容。协同数据经真实 WebSocket 传输。业务存储服务的鉴权、落盘和防盗链需要在接入环境另测。
+
+刷新用例会关闭另一端，重载当前页面，核对标题、表格、列表、代码块及完整 JSON。要另外验证服务端重启和快照恢复，运行 `corepack pnpm --filter collab-server test`。
+
 ## 一次性初始化与迁移
 
 在已有房间中点击「创建文档副本」，浏览器用当前编辑器的 schema 生成完整的初始更新，将其发送给一个尚未打开的新房间。成功后点击「打开副本」。原文档和副本之后各自编辑。

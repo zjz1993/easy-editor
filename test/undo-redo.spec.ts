@@ -1,23 +1,20 @@
 import {expect, test} from '@playwright/test';
-import {BASE_URL, clearEditor, focusEditor, getEditorJSON, MOD} from './utils';
+import {BASE_URL, getEditorJSON, MOD} from './utils';
 
-test('测试undo和redo能否正常工作', async ({ page }) => {
+test('单人编辑撤销恢复原文，重做恢复新输入', async ({page}) => {
   await page.goto(BASE_URL);
+  const editor = page.locator('.ProseMirror');
+  await expect(editor).toHaveAttribute('contenteditable', 'true');
+  await editor.locator('p').first().click();
+  // Clearing the example document first would add a second edit to the same history group.
+  const before = await getEditorJSON(page);
+  await page.keyboard.insertText('undo-check');
+  await expect(editor).toContainText('undo-check');
+  const edited = await getEditorJSON(page);
+  expect(edited).not.toEqual(before);
 
-  // demo 默认带示例内容，先清空到一个已知空白状态
-  await clearEditor(page);
-
-  await focusEditor(page);
-  await page.keyboard.type('hello');
-  // undo
-  await page.keyboard.press(`${MOD}+Z`);
-
-  let json = await getEditorJSON(page);
-  expect(json.content?.[0]?.content).toBeUndefined();
-
-  // redo
-  await page.keyboard.press(`${MOD}+Shift+Z`);
-
-  json = await getEditorJSON(page);
-  expect(json.content[0].content[0].text).toBe('hello');
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => getEditorJSON(page)).toEqual(before);
+  await page.keyboard.press(`${MOD}+Shift+z`);
+  await expect.poll(() => getEditorJSON(page)).toEqual(edited);
 });

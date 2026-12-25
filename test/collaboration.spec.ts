@@ -1,6 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
-import {BASE_URL, getEditorJSON} from './utils';
+import {BASE_URL, findNodes, getEditorJSON, MOD} from './utils';
 
 const title = (page: Page) => page.locator('.textory-document-title textarea');
 const body = (page: Page) => page.locator('.ProseMirror');
@@ -205,6 +205,66 @@ pair(
     expect(await getEditorJSON(b)).toEqual(await getEditorJSON(a));
   },
 );
+
+pair('concurrent typing converges and undo/redo only affects the author', async ({pair: {a, b, room}}) => {
+  await join(a, b, room);
+  const original = await textOf(a);
+  for (const page of [a, b]) {
+    await body(page).click();
+    await page.keyboard.press('End');
+  }
+  await Promise.all([a.keyboard.insertText('Alpha'), b.keyboard.insertText('Beta')]);
+  await expect.poll(() => textOf(a)).toMatch(/(AlphaBeta|BetaAlpha)$/);
+  const merged = await textOf(a);
+  await expect.poll(() => textOf(b)).toBe(merged);
+  await a.keyboard.press(`${MOD}+z`);
+  for (const page of [a, b]) await expect.poll(() => textOf(page)).toBe(original + 'Beta');
+  await a.keyboard.press(`${MOD}+Shift+z`);
+  for (const page of [a, b]) await expect.poll(() => textOf(page)).toBe(merged);
+  await b.keyboard.press(`${MOD}+z`);
+  for (const page of [a, b]) await expect.poll(() => textOf(page)).toBe(original + 'Alpha');
+});
+
+pair('rich blocks survive remote edits and a full page reload', async ({pair: {a, b, room}}) => {
+  await join(a, b, room);
+  await title(a).fill('Release checklist');
+  await expect(title(b)).toHaveValue('Release checklist');
+  await body(a).click();
+  await a.keyboard.press('End');
+  await a.keyboard.press('Enter');
+  // Exercise the clipboard parser, not a setContent shortcut.
+  await body(a).evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/html', [
+      '<table><tbody><tr><td>Owner</td><td>Alice</td></tr></tbody></table>',
+      '<ul><li><p>Review</p></li><li><p>Publish</p></li></ul>',
+      '<pre><code class="language-javascript">const version = 1</code></pre>',
+    ].join(''));
+    el.dispatchEvent(new ClipboardEvent('paste', {clipboardData, bubbles: true, cancelable: true}));
+  });
+  const edits = [
+    ['table td', 'Alice', '-QA'],
+    ['ul li', 'Review', '-done'],
+    ['pre', 'const version', '+2'],
+  ];
+  for (const [selector, label, suffix] of edits) {
+    const target = body(b).locator(selector).filter({hasText: label});
+    await target.click();
+    await b.keyboard.press('End');
+    await b.keyboard.insertText(suffix);
+    await expect(body(a).locator(selector).filter({hasText: label})).toContainText(suffix);
+  }
+  const expected = await getEditorJSON(b);
+  for (const kind of ['table', 'bulletList', 'codeBlock']) {
+    expect(findNodes(expected, kind), kind).toHaveLength(1);
+  }
+  await expect.poll(() => getEditorJSON(a)).toEqual(expected);
+  await b.close();
+  await a.reload();
+  await expect(status(a)).toHaveAttribute('data-status', 'synced', {timeout: 15000});
+  await expect(title(a)).toHaveValue('Release checklist');
+  await expect.poll(() => getEditorJSON(a)).toEqual(expected);
+});
 
 pair('large document typing baseline', async ({pair: {a, b, room}}) => {
   test.setTimeout(120000);

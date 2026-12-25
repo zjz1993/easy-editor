@@ -1,4 +1,5 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
+import {findNodes} from './utils';
 import {randomUUID} from 'node:crypto';
 import type {CollabInstance, TextoryAPI, TextoryCollabAPI} from '../packages/standalone/dist/index';
 
@@ -108,3 +109,134 @@ test('published entry supports local and collaborative editors with independent 
   await expect(right).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+// The example does not ship a storage backend. Exercise the public upload adapter and
+// keep the HTTP response pending until the other Y.Doc has rendered the placeholder.
+async function mediaBytes(page: Page, kind: string) {
+  if (kind === 'file') return Buffer.from('release notes');
+  if (kind === 'image') return page.screenshot({clip: {x: 0, y: 0, width: 120, height: 100}});
+  // A silent WebM fixture generated in Chromium, without a checked-in binary or a codec tool.
+  return Buffer.from(await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d')!;
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, {mimeType: 'video/webm;codecs=vp8'});
+    const chunks: Blob[] = [];
+    const recorded = new Promise<Blob>((resolve, reject) => {
+      recorder.ondataavailable = event => chunks.push(event.data);
+      recorder.onstop = () => resolve(new Blob(chunks, {type: 'video/webm'}));
+      recorder.onerror = () => reject(new Error('Unable to record WebM fixture'));
+    });
+    recorder.start();
+    // A single frame may produce only a WebM header on slower machines.
+    const start = performance.now();
+    while (performance.now() - start < 500) {
+      context.fillRect(0, 0, performance.now() - start, canvas.height);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    recorder.stop();
+    const file = await recorded;
+    stream.getTracks().forEach(track => track.stop());
+    return Array.from(new Uint8Array(await file.arrayBuffer()));
+  }));
+}
+
+for (const upload of [
+  {kind: 'image', name: 'sample.png', mimeType: 'image/png', menu: '插入图片', action: '上传本地图片'},
+  {kind: 'video', name: 'sample.webm', mimeType: 'video/webm', menu: '插入视频', action: '上传本地视频'},
+  {kind: 'file', name: 'sample.txt', mimeType: 'text/plain', menu: '', action: '上传文件'},
+]) {
+  test(`shared ${upload.kind} upload keeps previews local and publishes one final URL`, async ({page}) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    await page.setViewportSize({width: 1920, height: 900});
+    await page.goto('/standalone-demo/collab.html?room=' + randomUUID());
+    await expect(page.locator('[data-status=synced]')).toHaveCount(2);
+    const {kind, name, mimeType, menu, action} = upload;
+    const buffer = await mediaBytes(page, kind);
+    expect(buffer.length).toBeGreaterThan(0);
+    const url = '/assets-test/' + name;
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**' + url, route => {
+      // Chrome fetches video metadata with a byte-range request.
+      const range = route.request().headers().range;
+      if (!range) return route.fulfill({contentType: mimeType, body: buffer});
+      const [start, end] = range.slice('bytes='.length).split('-');
+      const from = Number(start);
+      const to = Math.min(Number(end || buffer.length - 1), buffer.length - 1);
+      return route.fulfill({
+        status: 206, contentType: mimeType, body: buffer.subarray(from, to + 1),
+        headers: {'Content-Range': `bytes ${from}-${to}/${buffer.length}`, 'Accept-Ranges': 'bytes'},
+      });
+    });
+    await page.route('**/upload-test', async route => {
+      await pending;
+      await route.fulfill({body: url});
+    });
+    await page.evaluate(() => {
+      const send = async (file: File) => {
+        const response = await fetch('/upload-test', {method: 'POST', body: file});
+        return response.text();
+      };
+      peers[0].instance.setOptions({upload: {image: send, video: send, file: send}});
+    });
+    const left = page.locator('#left .ProseMirror');
+    const right = page.locator('#right .ProseMirror');
+    const snapshots = () => page.evaluate(() => peers.map(({instance}) => ({
+      json: instance.getJSON(), html: instance.getHTML(),
+    })));
+    await left.click();
+    await page.locator('#left .textory-toolbar__insert_btn_text:visible').click();
+    if (menu) await page.getByText(menu, {exact: true}).hover();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByText(action, {exact: true}).click(),
+    ]);
+    try {
+      const [request] = await Promise.all([
+        page.waitForRequest('**/upload-test', {timeout: 6000}),
+        chooser.setFiles({name, mimeType, buffer}),
+      ]);
+      expect(request.postDataBuffer()).toEqual(buffer);
+      await expect(right).toContainText('上传中');
+      const before = await snapshots();
+      expect(JSON.stringify(before)).not.toContain('blob:');
+      const local = findNodes(before[0].json, kind);
+      expect(local).toHaveLength(1);
+      expect(local[0].attrs).toMatchObject({src: null, uploadKey: expect.any(String)});
+      // Decoding the local preview can still update width/height in a later transaction.
+      expect(findNodes(before[1].json, kind)).toMatchObject([
+        {attrs: {src: null, uploadKey: local[0].attrs.uploadKey}},
+      ]);
+      if (kind === 'file') await expect(right).toContainText(name);
+      else {
+        await expect(left.locator('[src^="blob:"]')).toHaveCount(1);
+        await expect(right.locator('[src^="blob:"]')).toHaveCount(0);
+      }
+    } finally {
+      release();
+    }
+    await expect(right).not.toContainText('上传中');
+    await expect.poll(async () => (await snapshots()).map(({json}) =>
+      findNodes(json, kind).map(node => node.attrs.src))).toEqual([[url], [url]]);
+    if (kind !== 'file') {
+      const media = right.locator(kind === 'image' ? '.textory-image img' : 'video');
+      await expect(media).toHaveAttribute('src', url);
+      if (kind === 'image') await expect(media).toHaveJSProperty('naturalWidth', 120);
+      else await expect(media).toHaveJSProperty('videoWidth', 300);
+    }
+    await expect(async () => {
+      const [sender, receiver] = await snapshots();
+      expect(receiver.json).toEqual(sender.json);
+      for (const snapshot of [sender, receiver]) {
+        expect(snapshot.html).toContain(url);
+        expect(JSON.stringify(snapshot)).not.toContain('blob:');
+      }
+    }).toPass({timeout: 5000});
+    expect(errors).toEqual([]);
+  });
+}
