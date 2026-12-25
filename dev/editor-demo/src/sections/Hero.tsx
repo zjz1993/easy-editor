@@ -1,39 +1,77 @@
+import { IntlComponent as intl } from '@textory/editor-common';
 import type { FC } from 'react';
+import { Link } from 'react-router-dom';
 import { STATS } from '../data/features';
 
-interface HeroProps {
-  onPrimaryClick: () => void;
-}
-
-const Hero: FC<HeroProps> = ({ onPrimaryClick }) => {
+const CollaborationPreview: FC = () => {
+  const left = intl.get('collab.demo.left');
+  const right = intl.get('collab.demo.right');
   return (
-    <header className="intro-hero">
-      <span className="intro-hero__eyebrow">⚡ 基于 Tiptap 的模块化富文本编辑器</span>
-      <h1 className="intro-hero__title">
-        专注内容创作<br />让编辑器替你处理格式
-      </h1>
-      <p className="intro-hero__subtitle">
-        Textory(Text + Factory) 是一个开箱即用的富文本编辑器，采用 TypeScript + pnpm workspaces 的 monorepo 架构。
-        每个功能以独立扩展包的形式存在，便于按需组合与扩展。
-      </p>
-      <div className="intro-hero__cta">
-        <a className="intro-hero__btn intro-hero__btn--primary" href="#demo" onClick={(e) => { e.preventDefault(); onPrimaryClick(); }}>
-          在线体验 →
-        </a>
-        <a className="intro-hero__btn intro-hero__btn--ghost" href="#quickstart">
-          快速开始
-        </a>
+    <figure className="intro-preview">
+      <figcaption>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+          <path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h5" />
+        </svg>
+        {intl.get('collab.home.example')}
+        <span className="intro-preview__avatars" aria-hidden="true">
+          <span>{left.slice(0, 1)}</span>
+          <span>{right.slice(0, 1)}</span>
+        </span>
+      </figcaption>
+      <div className="intro-preview__body">
+        <strong>{intl.get('collab.demo.title')}</strong>
+        <ul>
+          <li>{intl.get('collab.home.done')}</li>
+          <li>
+            {intl.get('collab.home.review')}
+            <mark>{intl.get('collab.home.design')}<span>{left}</span></mark>
+          </li>
+          <li>
+            {intl.get('collab.home.confirm')}
+            <mark>{intl.get('collab.home.release')}<span>{right}</span></mark>
+          </li>
+        </ul>
       </div>
-      <div className="intro-hero__stats">
-        {STATS.map((s) => (
-          <div className="intro-hero__stat" key={s.label}>
-            <div className="intro-hero__stat-value">{s.value}</div>
-            <div className="intro-hero__stat-label">{s.label}</div>
-          </div>
-        ))}
-      </div>
-    </header>
+    </figure>
   );
 };
+
+const Hero: FC = () => (
+  <header className="intro-hero">
+    <div className="intro-hero__main">
+      <div>
+        <p className="intro-hero__eyebrow">{intl.get('collab.home.product')}</p>
+        <h1>{intl.get('collab.home.heading')}</h1>
+        <p className="intro-hero__subtitle">{intl.get('collab.home.description')}</p>
+        <p className="intro-hero__hint">{intl.get('collab.home.hint')}</p>
+        <div className="intro-hero__cta">
+          <Link className="intro-hero__btn intro-hero__btn--primary" to="/collab">
+            {intl.get('collab.home.try')}
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 10h14m-6-6 6 6-6 6" />
+            </svg>
+          </Link>
+          <a className="intro-hero__btn" href="#demo">{intl.get('collab.home.solo')}</a>
+          <a href="#quickstart">{intl.get('collab.home.start')}</a>
+        </div>
+        {import.meta.env.DEV && (
+          <p className="intro-hero__live">
+            <Link to="/collab/live/demo">{intl.get('collab.home.live')}</Link>
+            {intl.get('collab.home.liveHint')}
+          </p>
+        )}
+      </div>
+      <CollaborationPreview />
+    </div>
+    <div className="intro-hero__stats">
+      {STATS.map(({ label, value }) => (
+        <div key={label}>
+          <strong>{value}</strong>
+          {label}
+        </div>
+      ))}
+    </div>
+  </header>
+);
 
 export default Hero;

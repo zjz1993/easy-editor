@@ -11,14 +11,10 @@ import Highlights from '../sections/Highlights';
 function IntroPage() {
   const editorRef = useRef<EditorRef>(null);
 
-  const scrollTodemo = () => {
-    document.getElementById('demo')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <div className="intro-page">
-      <Nav onTryClick={scrollTodemo} />
-      <Hero onPrimaryClick={scrollTodemo} />
+      <Nav />
+      <Hero />
       <Features />
       <EditorDemo editorRef={editorRef} />
       <QuickStart />

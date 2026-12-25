@@ -1,5 +1,3 @@
-import {Link} from 'react-router-dom';
-import {IntlComponent as intl} from '@textory/editor-common';
 import {Extension} from '@tiptap/core';
 import Editor, { type EditorRef } from '@textory/editor';
 import { useState, type FC, MutableRefObject } from 'react';
@@ -36,7 +34,6 @@ const EditorDemo: FC<EditorDemoProps> = ({ editorRef }) => {
         <p className="intro-section__desc">
           直接在下方编辑器中尝试各类格式：标题、列表、表格、代码块、任务清单等，工具栏一键切换；
           也可以直接粘贴 Markdown 文本（如 <code># 标题</code>、<code>- [ ] 任务</code>），自动转换为富文本。
-          <Link to="/collab">{intl.get('collab.demo.heading')}</Link>
         </p>
       </div>
       <div className="intro-demo">
@@ -77,6 +74,7 @@ const EditorDemo: FC<EditorDemoProps> = ({ editorRef }) => {
              */
             key={`${outlineEnabled ? 'with-outline' : 'no-outline'}-${markdownEnabled ? 'md-on' : 'md-off'}`}
             ref={editorRef}
+            autoFocus={false}
             content={DEMO_HTML}
             placeholder="开始你的创作..."
             title="Textory 示例文档"

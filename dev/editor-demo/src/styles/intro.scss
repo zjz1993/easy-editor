@@ -1,5 +1,8 @@
 // ============ Textory 介绍页样式 ============
-$primary: #0082fc;
+@use 'sass:list';
+@use '../../../../packages/editor-style/src/colors/colors' as c;
+
+$primary: c.$primary-color;
 $primary-dark: #0067d0;
 $text-main: #1a2233;
 $text-sub: #5b6678;
@@ -76,133 +79,235 @@ body {
     }
   }
 
-  &__tag {
-    padding: 4px 10px;
+  &__links a.intro-nav__tag {
+    padding: 8px 16px;
     border-radius: 999px;
     background: rgba($primary, 0.1);
-    color: $primary;
-    font-size: 12px;
+    color: $primary-dark;
     font-weight: 600;
   }
 }
 
 // ============ Hero ============
+.intro-page a:focus-visible {
+  outline: 3px solid $primary-dark;
+  outline-offset: 4px;
+}
+
 .intro-hero {
-  position: relative;
-  padding: 80px 40px 60px;
-  text-align: center;
-  overflow: hidden;
+  padding: clamp(52px, 6vw, 96px) 40px 0;
   background:
-    radial-gradient(1200px 400px at 50% -10%, rgba($primary, 0.12), transparent 60%),
-    linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
+    radial-gradient(ellipse at 76% 35%, rgba($primary, 0.11), transparent 50%),
+    linear-gradient($bg-soft, c.$primary-white);
+
+  &__main, &__stats {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    align-items: center;
+  }
+
+  &__main {
+    grid-template-columns: 1.05fr 1fr;
+    gap: clamp(36px, 5vw, 80px);
+  }
+
+  p { margin: 0; text-wrap: balance; }
 
   &__eyebrow {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: #fff;
-    border: 1px solid $border;
-    color: $primary;
-    font-size: 13px;
+    gap: 10px;
+    font-size: 14px;
     font-weight: 600;
-    margin-bottom: 24px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    color: $primary-dark;
+
+    &::before {
+      content: '';
+      width: 26px;
+      height: 2px;
+      background: $primary;
+    }
   }
 
-  &__title {
-    margin: 0 0 20px;
-    font-size: 52px;
-    line-height: 1.15;
+  h1 {
+    margin: 18px 0;
+    font-size: clamp(48px, 5vw, 68px);
+    line-height: 1.16;
+    letter-spacing: -0.03em;
     font-weight: 800;
-    letter-spacing: -1px;
-    background: linear-gradient(135deg, #0a1834 0%, $primary 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
   }
 
-  &__subtitle {
-    margin: 0 auto 36px;
-    max-width: 680px;
-    font-size: 18px;
-    line-height: 1.7;
-    color: $text-sub;
+  &__subtitle { font-size: 18px; line-height: 1.7; }
+  &__hint, &__live { color: $text-sub; line-height: 1.8; }
+  p.intro-hero__hint { margin-top: 6px; font-size: 15px; }
+
+  a {
+    color: $primary-dark;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
   }
 
   &__cta {
     display: flex;
-    justify-content: center;
-    gap: 14px;
+    gap: 16px;
+    align-items: center;
     flex-wrap: wrap;
+    margin-top: 30px;
   }
 
-  &__btn {
+  a.intro-hero__btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 26px;
+    padding: 0 22px;
+    min-height: 48px;
+    font-size: 16px;
+    color: $text-main;
+    background: c.$primary-white;
+    border: 1px solid $border;
     border-radius: 10px;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    border: none;
-    transition: all 0.2s;
-    text-decoration: none;
+    transition: box-shadow 0.2s, border-color 0.2s;
+
+    &:hover {
+      border-color: $primary;
+      text-decoration: none;
+    }
 
     &--primary {
-      background: $primary;
-      color: #fff;
-      box-shadow: 0 6px 18px rgba($primary, 0.3);
+      color: c.$primary-white;
+      background: $primary-dark;
+      border-color: $primary-dark;
+      box-shadow: 0 5px 12px rgba($primary-dark, 0.18);
 
-      &:hover {
-        background: $primary-dark;
-        transform: translateY(-1px);
-        box-shadow: 0 8px 22px rgba($primary, 0.4);
-      }
+      &:hover { box-shadow: 0 6px 18px rgba($primary-dark, 0.32); }
     }
+  }
 
-    &--ghost {
-      background: #fff;
-      color: $text-main;
-      border: 1px solid $border;
+  p.intro-hero__live {
+    margin-top: 22px;
+    font-size: 14px;
 
-      &:hover {
-        border-color: $primary;
-        color: $primary;
-      }
-    }
+    a { margin-right: 10px; white-space: nowrap; }
   }
 
   &__stats {
-    display: flex;
-    justify-content: center;
-    gap: 56px;
-    margin-top: 56px;
-    flex-wrap: wrap;
-  }
-
-  &__stat {
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: clamp(48px, 6vw, 88px);
+    padding: 32px 0;
+    border-block: 1px solid $border;
     text-align: center;
+    font-size: 13px;
+    color: $text-sub;
 
-    &-value {
-      font-size: 32px;
-      font-weight: 800;
-      color: $primary;
-      line-height: 1;
+    strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 26px;
+      color: $text-main;
     }
 
-    &-label {
-      margin-top: 6px;
+    div + div { border-left: 1px solid $border; }
+  }
+}
+
+.intro-preview {
+  $left: list.nth(c.$collab-palette, 1);
+  $right: list.nth(c.$collab-palette, 2);
+  margin: 0;
+  background: c.$primary-white;
+  border: 1px solid rgba($left, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 24px 56px rgba($left, 0.13), 0 4px 12px rgba($left, 0.05);
+
+  figcaption {
+    padding: 12px 22px;
+    border-bottom: 1px solid $border;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: $text-sub;
+
+    svg { color: $left; }
+  }
+
+  &__avatars {
+    margin-left: auto;
+    display: flex;
+
+    span {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      background: $left;
+      color: c.$primary-white;
+      border: 2px solid c.$primary-white;
+      border-radius: 50%;
       font-size: 13px;
-      color: $text-sub;
+    }
+
+    span + span { margin-left: -6px; background: $right; }
+  }
+
+  &__body {
+    padding: 32px clamp(28px, 4vw, 56px) 44px;
+
+    strong { font-size: 26px; }
+    ul { margin: 22px 0 0; padding: 0; list-style: none; }
+    li {
+      display: flex;
+      align-items: center;
+      line-height: 1.6;
+      font-size: 17px;
+
+      &::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        margin-right: 14px;
+        border-radius: 50%;
+        background: c.$not-allow;
+      }
+
+      &:first-child { color: $text-sub; }
+      & + li { margin-top: 34px; }
+    }
+
+    mark {
+      position: relative;
+      background: rgba($left, 0.17);
+      color: inherit;
+      border-right: 2px solid $left;
+
+      span {
+        position: absolute;
+        bottom: 100%;
+        left: 100%;
+        background: $left;
+        color: c.$primary-white;
+        border-radius: 6px 6px 6px 0;
+        padding: 2px 9px;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+    }
+
+    li:last-child mark {
+      border-color: $right;
+      background: rgba($right, 0.16);
+      span { background: $right; }
     }
   }
 }
 
 // ============ 通用区块 ============
 .intro-section {
+  scroll-margin-top: 64px;
   max-width: 1120px;
   margin: 0 auto;
   padding: 72px 40px;
@@ -455,14 +560,37 @@ body {
     }
   }
   .intro-hero {
-    padding: 56px 20px 40px;
-    &__title { font-size: 36px; }
+    padding: 44px 20px 0;
+    &__main { max-width: 540px; grid-template-columns: 1fr; }
+    h1 { font-size: clamp(38px, 10vw, 52px); }
     &__subtitle { font-size: 16px; }
-    &__stats { gap: 28px; }
+    &__cta { gap: 12px; margin-top: 22px; }
+    a.intro-hero__btn { padding: 0 14px; font-size: 15px; }
   }
   .intro-section { padding: 48px 20px; }
   .intro-features { grid-template-columns: 1fr; }
   .intro-code { grid-template-columns: 1fr; }
   .intro-highlights { grid-template-columns: 1fr; }
   .intro-demo__editor { height: 420px; }
+}
+
+@media (max-width: 480px) {
+  .intro-hero__stats {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 24px;
+    div:nth-child(3) { border: 0; }
+  }
+
+  .intro-preview {
+    figcaption { padding: 10px 16px; }
+    &__body {
+      padding: 22px 18px 28px;
+      strong { font-size: 21px; }
+      li { font-size: 15px; }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.intro-page) { scroll-behavior: smooth; }
 }
