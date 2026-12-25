@@ -64,6 +64,9 @@ export default defineConfig({
   root: '.',
   plugins: [serveRepoFilesPlugin()],
   server: {
+    proxy: {
+      '/collab-ws': {target: 'ws://127.0.0.1:' + (process.env.COLLAB_PORT ?? '12365'), ws: true},
+    },
     fs: {
       allow: [repoRoot],
     },

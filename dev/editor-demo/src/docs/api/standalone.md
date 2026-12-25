@@ -141,3 +141,75 @@ instance.getHTML();  // console.warn: [Textory] instance destroyed; "getHTML" ig
 - `locale` —— 仅中文 locale 实现,开放会让 UI 出现 key 字符串。
 
 需要这些能力的高级场景,请使用 React 版 `<Editor>`。
+
+## TextoryCollab.create
+
+用普通 HTML 页面接入多人编辑时，加载 `textory.collab.min.js`。它同时提供普通编辑器 `Textory.create` 和协同编辑器 `TextoryCollab.create`。同一页面只选一个编辑器入口，避免重复加载 standalone 或 externals。
+
+### 加载顺序
+
+下面的文件路径以本地静态资源目录为例。React 和 ReactDOM 使用同一版本的 React 18 UMD，两个 CSS 和编辑器脚本取自同一版本的 `@textory/standalone/dist`。最后的 `provider.js` 由业务方构建，示例用 Hocuspocus 4.10。
+
+```html
+<link rel="stylesheet" href="/assets/textory.min.css">
+<link rel="stylesheet" href="/assets/textory.collab.min.css">
+<div id="editor"></div>
+<script src="/assets/react.production.min.js"></script>
+<script src="/assets/react-dom.production.min.js"></script>
+<script src="/assets/textory.collab.min.js"></script>
+<script src="/assets/provider.js"></script>
+<script>
+  const doc = new TextoryCollab.Y.Doc()
+  const provider = new HocuspocusProvider({
+    url: 'wss://example.com/collab-ws',
+    name: 'team-notes',
+    document: doc,
+  })
+  const instance = TextoryCollab.create(document.querySelector('#editor'), {
+    doc, provider, user: {name: 'Alice'}, titleProps: {showTitle: true},
+  })
+
+  function unmount() {
+    instance?.destroy()
+    provider.destroy()
+    doc.destroy()
+  }
+</script>
+```
+
+替换为自己的服务地址并配置鉴权。离开文档时调用 `unmount()`。缺 React、ReactDOM.createRoot 或与已加载的入口冲突时，新脚本会输出明确的 `console.warn` 并停止加载。修正顺序后需重新加载脚本。使用自动加载器时先检查 `window.TextoryCollab` 和 provider 是否可用。
+
+### 让 provider 复用 Yjs
+
+脚本向外提供 `TextoryCollab.Y`。构建 provider 时，把它和其传递依赖中的每个 `yjs` 导入指向这个对象。直接加载内联了 Yjs 的第三方脚本仍会创建第二份运行时。仓库的 `dev/standalone-demo/build-provider.mjs` 演示了 esbuild 的映射方式，也会检查输出依赖图。核心插件如下。
+
+```js
+const sharedYjs = {
+  name: 'share-yjs',
+  setup(api) {
+    api.onResolve({filter: /^yjs$/}, () => ({path: 'yjs', namespace: 'shared'}))
+    api.onLoad({filter: /.*/, namespace: 'shared'}, () => ({
+      contents: 'module.exports = window.TextoryCollab.Y;',
+    }))
+  },
+}
+```
+
+### 选项与实例
+
+用 `import type {TextoryCollabAPI, CollabOptions, CollabInstance} from '@textory/standalone'` 引入类型。加载协同脚本后通过 `window.TextoryCollab` 使用工厂。
+
+| 字段 | 用法 |
+| --- | --- |
+| `doc`、`provider` | 必填。使用 `new TextoryCollab.Y.Doc()`，且 `provider.awareness.doc === doc`。绑定错误会告警并返回 `undefined` |
+| `field` | 正文字段名，默认 `default`。它与 doc、provider 都在创建时确定。切换会话先销毁旧实例 |
+| `user`、`presence` | 用户信息与成员栏，默认显示。可用 `setOptions({presence: false})` 关闭成员栏 |
+| `editable` | 默认允许编辑，首次同步前保持只读。运行时可用 `setOptions({editable: false})` 撤销界面编辑权限，服务端仍须校验写权限 |
+| `seedContent`、`seedTitle`、`onSeedError` | 只在文档未初始化且为空时播种，失败后可更换种子。协同不接受 `content`、`title` |
+| 其它选项 | 沿用 TextoryOptions 的工具栏、上传、样式和回调。`onChange(html)` 可能来自本地或远端，持久化请保存 Yjs 更新 |
+
+成功时同步返回 `CollabInstance`，包含 `getHTML`、`getJSON`、`focus`、`blur`、`setOptions`、`destroy` 和 `editor`。实例不提供 `setHTML`、`setJSON`、`clear`。就绪前可排队聚焦和失焦，读取时返回空字符串或空对象。`onCreate` 表示编辑器已挂载，网络同步状态由 provider 提供。`destroy()` 不销毁传入的 provider 和 doc。
+
+### 本地验证
+
+先按[协同指南](/docs/guide/collaboration)启动参考服务并构建工作区。运行 `corepack pnpm --filter standalone-demo build:provider`，再启动编辑器 demo，访问 `http://localhost:5173/standalone-demo/collab.html?room=example`。可以在左右两栏分别输入、选择文字，查看另一栏的实时变化。参考服务和 provider 只用于开发示例。

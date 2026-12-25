@@ -11,6 +11,8 @@ description: 接入 Yjs、同步标题和正文、切换编辑权限
 
 示例使用两个独立的 Y.Doc，在同一页面内交换文档和在线状态。刷新页面会清空示例数据。生产环境由应用提供连接、鉴权、持久化和重连服务。服务端也要校验写权限。
 
+使用普通 HTML 页面时，请参阅 [Standalone 协同脚本](/docs/api/standalone#textorycollabcreate)，按顺序加载 React、编辑器和 provider。
+
 ## 本地联网示例
 
 使用工作区根目录启动两个进程。编辑器要求 Node 20.19 或以上，参考服务依赖的 Hocuspocus 4.10.0 要求 Node 22 或以上。以下命令使用本地已安装的 Node 24，pnpm 由 Corepack 按仓库版本选择。

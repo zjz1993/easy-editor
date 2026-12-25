@@ -3,10 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "start": "vite --port 5174 --host",
+    "build:provider": "node build-provider.mjs",
+    "dev": "node build-provider.mjs && vite --port 5174",
+    "start": "node build-provider.mjs && vite --port 5174 --host",
     "serve": "vite preview --port 5174 --host"
   },
   "devDependencies": {
+    "@hocuspocus/provider": "4.10.0",
+    "esbuild": "^0.25.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.32",
     "vite": "^5.4.0"
   }
 }

@@ -18,6 +18,8 @@
     },
     "./standalone": "./dist/textory.standalone.min.js",
     "./externals": "./dist/textory.externals.min.js",
+    "./collab": "./dist/textory.collab.min.js",
+    "./collab-style": "./dist/textory.collab.min.css",
     "./style": "./dist/textory.min.css",
     "./highlight": "./dist/highlight.min.js",
     "./highlight-style": "./dist/highlight.min.css",
@@ -36,16 +38,19 @@
   },
   "description": "Textory 的 UMD/CDN 入口包，用于非 React 环境通过 <script> 标签引入",
   "peerDependencies": {
+    "yjs": "^13.6.32",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19",
     "@tiptap/core": "^3.35.2",
     "@tiptap/react": "^3.35.2"
   },
   "dependencies": {
+    "@textory/editor-collab": "workspace:^",
     "@textory/editor": "workspace:^",
     "@textory/context": "workspace:^"
   },
   "devDependencies": {
+    "yjs": "^13.6.32",
     "@tiptap/core": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "@types/react": "^18",

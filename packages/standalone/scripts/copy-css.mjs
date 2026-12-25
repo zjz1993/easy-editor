@@ -32,6 +32,11 @@ mkdirSync(dirname(dest), {recursive: true});
 copyFileSync(src, dest);
 console.log(`[copy-css] ${src} → ${dest}`);
 
+copyFileSync(
+  resolve(__dirname, '../node_modules/@textory/editor-collab/dist/index.css'),
+  resolve(__dirname, '../dist/textory.collab.min.css'),
+);
+
 // highlight 主题：复制 src/highlight-theme.css → dist/highlight.min.css
 // 配套 highlight.min.js（语法高亮 bundle）使用，调色板与编辑器内部一致
 const highlightSrc = resolve(__dirname, '../src/highlight-theme.css');

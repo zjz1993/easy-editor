@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TextoryCollab</title>
+  <link rel="stylesheet" href="../../packages/standalone/dist/textory.min.css">
+  <link rel="stylesheet" href="../../packages/standalone/dist/textory.collab.min.css">
+  <style>
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 24px; }
+    main > div { min-width: 0; }
+  </style>
+</head>
+<body>
+  <main><div id="left"></div><div id="right"></div></main>
+  <script src="./dist/react.js"></script>
+  <script src="./dist/react-dom.js"></script>
+  <script src="../../packages/standalone/dist/textory.collab.min.js"></script>
+  <script src="./dist/provider.js"></script>
+  <script>
+    function mount(id, name) {
+      const doc = new TextoryCollab.Y.Doc();
+      const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/collab-ws';
+      const provider = new HocuspocusProvider({url, name: room, document: doc});
+      const instance = TextoryCollab.create(document.getElementById(id), {
+        doc, provider, user: {name}, titleProps: {showTitle: true},
+      });
+      return {doc, provider, instance};
+    }
+    const room = new URLSearchParams(location.search).get('room') || 'standalone';
+    const peers = window.TextoryCollab && window.HocuspocusProvider
+      ? [mount('left', 'Alice'), mount('right', 'Bob')]
+      : [];
+    window.addEventListener('pagehide', event => {
+      if (event.persisted) return;
+      for (const {doc, provider, instance} of peers) {
+        instance?.destroy();
+        provider.destroy();
+        doc.destroy();
+      }
+    });
+  </script>
+</body>
+</html>

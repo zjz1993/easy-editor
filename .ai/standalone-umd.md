@@ -31,6 +31,7 @@
 | 9d | `destroy()` 失效保护 | invalidated flag + `console.warn`，不 throw |
 | 10a | 类型分发 | 包内 `dist/index.d.ts`，TS 用户 `npm i -D @textory/standalone` 拿类型 |
 | 10b | demo 验证 | `dev/standalone-demo/` 独立目录 |
+| 11 | 协同脚本（[规格 §4.8](./specs/2026-12-10-collaboration/spec.md) 方案 B） | 新入口 `textory.collab.min.js` 同时提供 `Textory` 和 `TextoryCollab`，provider 由业务方另行加载 |
 
 ## 架构要点
 
@@ -94,13 +95,7 @@ destroy 后任何方法调用 `console.warn('Textory: instance destroyed')`，�
 
 **standalone bundle（`textory.standalone.min.js`）**：**全部内联**。React、ReactDOM、Tiptap、所有扩展、lowlight、framer-motion、rc-* 全打进。用户引一个 script 即可用。
 
-**externals bundle（`textory.externals.min.js`）**：仅 React / ReactDOM 外置，其他全部内联。esbuild 配置：
-
-```js
-external: ['react', 'react-dom'],
-globalName: 'Textory',
-format: 'iife'
-```
+**externals bundle（`textory.externals.min.js`）**：仅 React / ReactDOM 外置。esbuild 的 `makeReactGlobalPlugin` 将 React、ReactDOM、client 和 JSX runtime 映射到浏览器全局。
 
 用户使用前要先引 React CDN：
 
@@ -110,7 +105,11 @@ format: 'iife'
 <script src="textory.externals.min.js"></script>
 ```
 
-esbuild 会自动把模块 specifier `react` 映射到全局变量 `React`（`react-dom` → `ReactDOM`），通过 `--external` + IIFE `globalName` 机制。
+### 协同入口
+
+顺序为 React 18 UMD → ReactDOM 18 UMD → `textory.collab.min.js` → provider。另引 `textory.min.css` 和 `textory.collab.min.css`。协同入口启动前检查既有全局和前置依赖，失败只告警。旧两个入口保持独立，构建时以相同锁文件校验其产物。
+
+新入口持有 Tiptap、ProseMirror、y-tiptap 和 Yjs，provider 将所有 yjs 导入映射到 `TextoryCollab.Y`。调用方提供 doc 和 provider 并负责销毁。更换 doc、field 或 provider 必须重建实例。工厂不开放整篇替换方法。单独加载 provider 的构建示例见 `dev/standalone-demo/build-provider.mjs`。构建后运行 `corepack pnpm test:collab-types`，再用 Node 22+ 和 Chrome 跑 `PLAYWRIGHT_CHANNEL=chrome corepack pnpm test:collab`。
 
 ### 双 React 实例风险
 
@@ -191,6 +190,10 @@ CSS 不自动注入到 `<head>`。用户必须外链：
 `^build` 让 turbo 自动按 workspace 依赖图顺序构建。`packages/standalone/package.json` 的 `dependencies` 字段声明 `@textory/editor: workspace:^`，turbo 会识别。
 
 ## 反模式（禁止）
+
+### ❌ 协同脚本内联第二份 Tiptap / ProseMirror / Yjs
+
+禁止同时加载旧编辑器入口和协同入口，禁止 provider 再打入 Yjs。仅把同一个 doc 传给双方无法消除另一份构造器。不要依赖独立的 Yjs UMD 或默认的 window.Y。
 
 ### ❌ 在 `@textory/editor` 包内塞 UMD 产物
 

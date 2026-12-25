@@ -1,5 +1,5 @@
 /**
- * esbuild 构建脚本：产出 ESM + 两份 IIFE bundle。
+ * esbuild 构建脚本：产出 ESM 与独立浏览器脚本。
  *
  * 产物：
  * 1. `dist/index.mjs` —— ESM 入口（给 npm ESM 用户），外置 React/Tiptap/@textory/*
@@ -7,6 +7,8 @@
  * 3. `dist/textory.externals.min.js` —— IIFE 外置 React/ReactDOM
  *    - 用户必须先引 react UMD CDN（提供 window.React）
  *    - 用户必须先引 react-dom UMD CDN（提供 window.ReactDOM，含 createRoot）
+ *
+ * 4. `dist/textory.collab.min.js` —— 同时提供 Textory 与 TextoryCollab，provider 另加载
  *
  * externals 版 React 外置实现：通过 esbuild plugin 拦截 `react` / `react-dom`
  * / `react-dom/client` / `react/jsx-runtime` 四种 specifier，
@@ -69,7 +71,7 @@ const REACT_DOM_EXPORTS = [
 // react-dom/client —— ReactDOM 18 UMD CDN 把 createRoot / hydrateRoot 挂在 window.ReactDOM 上
 const REACT_DOM_CLIENT_EXPORTS = ['createRoot', 'hydrateRoot'];
 
-function makeReactGlobalPlugin() {
+function makeReactGlobalPlugin({collab = false} = {}) {
   return {
     name: 'react-globals',
     setup(build) {
@@ -95,7 +97,15 @@ function makeReactGlobalPlugin() {
       build.onLoad(
         {filter: /^react\/jsx-(dev-)?runtime$/, namespace: 'react-global'},
         () => {
-          const contents = `
+          // In the collab entry use JSX's third argument as a key, never as a child.
+          // Keep the old bundles byte-identical for existing consumers.
+          const contents = collab ? `
+const R = window.React;
+export const Fragment = R.Fragment;
+export const jsx = (type, props, key) =>
+  R.createElement(type, key === undefined ? props : {...props, key});
+export const jsxs = jsx;
+` : `
 const R = window.React;
 export const Fragment = R.Fragment;
 export const jsx = (type, props, key) => R.createElement(type, props ?? {}, key);
@@ -282,6 +292,39 @@ async function run() {
     },
   });
 
+  // Guard the entire IIFE, including module initialization and the React global stubs.
+  const collab = await build({
+    ...commonOptions,
+    entryPoints: [resolve(pkgRoot, 'src/collab.tsx')],
+    outfile: resolve(outDir, 'textory.collab.min.js'),
+    format: 'iife',
+    globalName: 'api',
+    minify: true,
+    sourcemap: true,
+    metafile: true,
+    plugins: [makeReactGlobalPlugin({collab: true})],
+    banner: {js: `(function(w){
+if(w.Textory || w.TextoryCollab) return console.warn('[TextoryCollab] Textory or TextoryCollab already loaded');
+if(!w.React || !w.React.useSyncExternalStore) return console.warn('[TextoryCollab] Missing React 18');
+if(!w.ReactDOM || !w.ReactDOM.createRoot) return console.warn('[TextoryCollab] Missing ReactDOM.createRoot');
+`},
+    footer: {js: 'w.Textory=api.Textory;w.TextoryCollab=api.TextoryCollab;})(window);'},
+  });
+  // pnpm may resolve multiple versions of the same stateful package.
+  const owners = new Map();
+  for (const path of Object.keys(collab.metafile.inputs)) {
+    const match = path.match(/^(.*node_modules\/)(@tiptap\/[^/]+|prosemirror-[^/]+|yjs|react|react-dom|@hocuspocus)\//);
+    if (!match) continue;
+    const [, directory, name] = match;
+    if (['react', 'react-dom', '@hocuspocus'].includes(name)) throw Error('Unexpected dependency ' + path);
+    if (path.endsWith('.cjs')) throw Error('Unexpected CommonJS dependency ' + path);
+    if (owners.has(name) && owners.get(name) !== directory) throw Error('Duplicate ' + name);
+    owners.set(name, directory);
+  }
+
+  for (const name of ['@tiptap/core', '@tiptap/y-tiptap', 'prosemirror-state', 'prosemirror-model', 'yjs']) {
+    if (!owners.has(name)) throw Error('Missing ' + name);
+  }
   console.log('[build-umd] done');
 }
 

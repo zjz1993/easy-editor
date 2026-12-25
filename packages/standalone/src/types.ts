@@ -123,7 +123,7 @@ export interface TextoryOptions {
  * 用户可调用任何未封装能力（`.chain().focus().toggleBold().run()` 等）。
  * **注意**：`editor` 字段兼容性不保证跨 Tiptap 大版本。
  */
-export interface TextoryInstance {
+export interface TextoryInstance<Options = TextoryOptions> {
   // ────────────── 基础命令 ──────────────
   getHTML(): string;
   setHTML(html: string): void;
@@ -138,7 +138,7 @@ export interface TextoryInstance {
    * 部分更新 options。等价于 React 版改 props 触发 re-render。
    * 内部 setState 实现，所有可变字段都支持。
    */
-  setOptions(partial: Partial<TextoryOptions>): void;
+  setOptions(partial: Partial<Options>): void;
 
   // ────────────── 生命周期 ──────────────
   /**

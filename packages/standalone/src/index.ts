@@ -27,3 +27,5 @@ export type {
   ExportProps,
   ITitleProps,
 } from './types';
+
+export type {TextoryCollabAPI, CollabInstance, CollabOptions} from './collab';

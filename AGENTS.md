@@ -416,7 +416,7 @@ pnpm check:external
 - [开源接入评估](./.ai/docs/open-source-readiness.md) — 记录功能优先级建议、发布前检查和接入场景。后续每项新功能均按下述 spec 流程开发。
 - [`tiptap-performance-guide.md`](./.ai/tiptap-performance-guide.md) — Tiptap 官方性能指南总结。涉及编辑器组件结构、`useEditor`、`useEditorState`、NodeView、flushSync 等，**改动编辑器相关代码前必读**。
 - [`performance-issues.md`](./.ai/performance-issues.md) — 本仓库已知性能问题清单（按 P0/P1/P2/P3 分级）。改动 Toolbar、`useTiptapWithSync`、`root.tsx`、OutlineView 等组件前先查这份清单，避免与既有问题冲突。修复完一项后，请把对应 `[ ]` 改成 `[x]` 并在文末「修复记录」表格补一行。
-- [`standalone-umd.md`](./.ai/standalone-umd.md) — `@textory/standalone` 包（UMD/CDN script 引入）的设计决策与构建约束。涉及 UMD 构建、`Textory.create()` API、双产物（standalone/externals）策略、esbuild 脚本时**必读**。改动 `packages/standalone/` 目录或相关构建脚本前先对照本文「反模式」清单。
+- [`standalone-umd.md`](./.ai/standalone-umd.md) — `@textory/standalone` 包（UMD/CDN script 引入）的设计决策与构建约束。涉及 UMD 构建、`Textory.create()` API、浏览器入口（standalone/externals/collab）策略、esbuild 脚本时**必读**。改动 `packages/standalone/` 目录或相关构建脚本前先对照本文「反模式」清单。协同页只加载 collab 编辑器入口，独立 provider 必须复用 `TextoryCollab.Y`。
 - [`docs/drag-handle.md`](./.ai/docs/drag-handle.md) — `@textory/extension-drag-handle` 包的设计约束。block 节点拖动由 drag-handle 统一处理，image 保持 inline 原生拖。改动 `packages/extension-drag-handle/`、Video/File 原生拖拽代码、`root.tsx` 渲染层前**必读**。
 - [`spec-workflow.md`](./.ai/spec-workflow.md) + [`specs/TEMPLATE.md`](./.ai/specs/TEMPLATE.md) — **Spec 模式开发流程**。新需求（新功能、交互改版、涉及多包或 props 形态变更）必须先按模板起草 `.ai/specs/<日期>-<短名>/spec.md`，经 `grill-with-docs` 盘问补齐开放问题、用户确认后才能写实现代码；交付时逐条报告验收 checklist 结果。修 typo、明确的单点 bugfix、纯文档等可豁免。
 - [`test-backlog.md`](./.ai/test-backlog.md) — **单测补测追踪清单**。测试体系为根目录 Vitest（`pnpm test` / `test:coverage`，80% 门槛已启用）。涉及核心逻辑的改动应附带 `*.test.ts` 用例；补完一个包后更新此清单。

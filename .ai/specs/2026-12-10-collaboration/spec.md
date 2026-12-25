@@ -34,7 +34,7 @@
 | Q14 | 评论 / 批注 / 版本历史的兼容预留 | **v1 非目标，但守住两个前提**：(1) `UniqueID` 对全部节点开启保持不动；(2) 命名避开 Tiptap 官方的 `collaborationAnchor` / `collaborationComment` 等，正文沿用默认字段名 `default` | ✅ |
 | Q15 | 依赖、external、包体积 | 由仓库规则直接推导（AGENTS.md「有状态库必须 external」），见 §4.9 | ➖ |
 | Q16 | Standalone / UMD 是否支持 | **另出一个 standalone-collab 产物**：现有两个编辑器产物体积不变，协同作为独立 `<script>` 产物提供 | ✅ |
-| Q16a | standalone-collab 的组合方式 | **意向：增量包，挂在 externals 版之上**。但原描述的「yjs UMD → `window.Y`」加载顺序**不成立**（yjs 无浏览器 UMD 产物，F25）。改为先做技术验证，再确定共享模块清单与加载方式（Q29） | ⚠️ |
+| Q16a | standalone-collab 的组合方式 | **B，普通和协同共用新入口**。provider 单独加载，复用 `TextoryCollab.Y`（Q29、§4.8） | ✅ |
 | Q16b | standalone-collab 的 API | **新全局 `TextoryCollab.create()`，去掉整篇替换方法**：返回与基础版同形的实例，但不提供 `setHTML` / `setJSON` / `clear` | ✅ |
 | Q17 | 测试与验收方式 | **单测 + Playwright 双端 e2e**。单测的协同模型按 Q28 修订为「两个独立 Y.Doc + 受控交换」 | ✅ |
 | Q18 | 实施分期 | **四期递进，每期可独立发版**：P0 基础包加固 → P1 协同包（ESM）→ P2 联调与文档 → P3 standalone-collab（内部先验证后实现）。详见 §4.10 | ✅ |
@@ -696,10 +696,36 @@ P3-0 期间要回答的具体问题：
 
 P3-0 的结论若表明「增量包挂在 externals 之上」不可行或成本过高，则回到 Q16 的备选（一体化单文件包等）重新与用户确认，不自行改方案。
 
+#### P3-0 实测与 P3-1 定案（2026-12-25，用户已确认 B）
+
+**采用 B。** 现有 `textory.externals.min.js` 只导出 `Textory.create`。esbuild 的输出依赖图显示普通编辑器已间接包含 `yjs`、`@tiptap/y-tiptap` 和 `@tiptap/extension-collaboration`。无法直接在现有脚本后追加独立编译的协同实现，否则会加载第二份有状态模块。修改旧脚本以导出这些模块又会改变体积。三种实验均保留原有两个文件，协同页面另选入口。
+
+| 方案 | 压缩 JS 字节 | gzip 字节 | 结论 |
+| --- | ---: | ---: | --- |
+| 原 standalone（含 React） | 2,496,712 | 797,896 | 同锁文件下与 P2 SHA-256 相同 |
+| 原 externals | 2,331,964 | 746,706 | 同锁文件下与 P2 SHA-256 相同 |
+| 实验对照，普通编辑器外置 React | 2,332,377 | 746,700 | 与 A、B、C 使用同一套 React 映射 |
+| A 专用 externals 基础 + 协同增量 + provider | 2,393,045 | 765,406 | 通过。可延迟加载增量。需要版本配套的跨脚本模块表 |
+| B 普通与协同共用的编辑器 + provider | 2,397,852 | 766,687 | 通过。仅向 provider 暴露 Yjs。比 A 多 1,281 字节 gzip |
+| C 编辑器与 Hocuspocus 合并 | 2,385,542 | 762,525 | 通过。最小，但把具体 provider 打入正式包会超出 §2、§4.9 |
+
+A 的 JS 分别为 2,340,655 / 15,875 / 36,515 字节，gzip 分别为 749,769 / 5,911 / 9,726。相对实验对照，基础包增加 8,278 字节，gzip 多 3,069。B 的编辑器和适配脚本分别为 2,361,354 / 36,498 字节，gzip 分别为 756,957 / 9,730。均为 esbuild ES2018 minify 后按文件独立 gzip -9 求和，含实验断言用导出，不含外置 React 18、ReactDOM、CSS、source map 或工厂封装。
+
+确认方案时本机已安装依赖测得 B 比 A 多 1,404 字节 gzip。上表采用按锁文件重新安装后复跑的数据。正式实现另测得 `textory.collab.min.js` 为 2,363,065 字节，gzip 757,532，比原 externals 增加 10,826 字节 gzip。协同 CSS 为 2,213 字节，gzip 836。示例 provider 为 36,707 字节，gzip 9,841，单独加载。
+
+**共享边界与顺序**
+
+- A 按 React 18 UMD → ReactDOM 18 UMD → 专用基础 → 协同增量 → provider 加载。实验的 `P3Base` 提供 `@textory/editor`、`@textory/editor-common`、`@tiptap/core`、`@tiptap/extension-collaboration`、`@tiptap/pm/state`、`@tiptap/pm/model`、`@tiptap/y-tiptap` 和 `yjs` 的受限导出。增量和 provider 通过 esbuild 虚拟模块读取同一对象。ProseMirror view、transform 等保留在基础包。逐项名称见 [shared](./experiments/standalone-build.mjs)。
+- B 按 React 18 UMD → ReactDOM 18 UMD → 新的 `textory.collab.min.js` → 业务 provider 脚本加载。页面另引原编辑器 CSS 和协同 CSS。新入口同时提供 `Textory.create` 和 `TextoryCollab.create`，同页不再引入旧 standalone 或 externals。React、ReactDOM 和 JSX 均使用宿主同一份运行时。编辑器独占 Textory、Tiptap、ProseMirror、y-tiptap 和 Yjs，向外提供 `TextoryCollab.Y`。调用方用它创建 doc，构建 provider 时把 `yjs` 映射到该对象。只传入 doc 无法排除第三方脚本内联的第二份 Yjs。
+- B 的 Hocuspocus 4.10.0 适配示例仅放 dev。provider 自带 `y-protocols/awareness`、`y-protocols/sync`，与编辑器有 14 个 lib0 工具模块重叠，体积已计入。只有 Yjs 跨两脚本共享。接入方创建、传入、销毁 provider 和 doc，编辑器卸载时只清理自身资源。C 仅作对照。
+- 启动自检在新 IIFE 求值前检查 React 及 ReactDOM.createRoot、重复加载和旧入口冲突。provider 示例检查 `TextoryCollab.Y`。缺项时通过 `console.warn` 指明名称并停止初始化，保留原全局。创建时检查 doc、provider 与 awareness.doc 一致性。正式实现需覆盖缺项、错误顺序、加载冲突、示例、声明文件、单人共存和双端回归。实验脚本未实现公共工厂或这些保护。
+
+**复现**　先用 Node 20.19+ 运行 `corepack pnpm build`，再用 Node 22+ 和本机 Chrome 执行 `node .ai/specs/2026-12-10-collaboration/experiments/standalone.mjs`。[浏览器实验](./experiments/standalone.mjs) 为每种方案使用新页面和独立房间，启动临时 HTTP 和 WebSocket 服务。每页有一个普通编辑器及两个独立的协同编辑器。三组均通过正文双向输入、JSON 一致、远端 Bob 标签和选区、销毁检查。对 46 个 Tiptap / ProseMirror / Yjs 包检查实际输出来源，再确认 React.createElement 与 Doc 引用相等、Editor / Node / Plugin 实例归属、同步插件和 awareness 绑定的 doc。生产 UMD 下无控制台错误或警告。
+
 以下各条不受 P3-0 结论影响，继续有效：
 
-- 新全局 `TextoryCollab.create(element, options)`，`CollabInstance = Omit<TextoryInstance, 'setHTML' | 'setJSON' | 'clear'>`（Q16b）。
-- `CollabOptions = Omit<TextoryOptions, 'content' | 'title'> & UseCollaborationOptions & { presence?: boolean }`。
+- 新全局 `TextoryCollab.create(element, options)`，`CollabInstance = Omit<TextoryInstance<MutableOptions>, 'setHTML' | 'setJSON' | 'clear'>`（Q16b）。
+- `CollabOptions = Omit<TextoryOptions, 'content' | 'title'> & UseCollaborationOptions & { presence?: boolean }`。实例沿用 TextoryInstance 的方法，setOptions 参数按协同选项收窄，排除 doc、field、provider 这三个会话创建参数，切换会话需销毁重建。无效 doc 或 provider 告警并返回 undefined。
 - 缺少前置脚本时 `console.warn` 指出缺哪个，不抛错。
 - `.ai/standalone-umd.md` 决策表追加 collab 条目；反模式追加「禁止 collab 产物内联第二份 Tiptap / prosemirror / yjs」。
 
@@ -863,7 +889,7 @@ $collab-user-1 ~ $collab-user-8: ...;
 
 ### standalone
 
-- 取决于 P3-0 的结论；现有两个产物的体积变化在 P3 验收里对比。
+- 采用 §4.8 的 B。两个旧编辑器 JS 文件保持不变。新脚本同时支持普通编辑器与协同编辑器。
 
 ### 需要同步的文档（demo）
 
@@ -1006,15 +1032,18 @@ $collab-user-1 ~ $collab-user-8: ...;
 
 **P3-0 技术验证**
 
-- [ ] 用真实产物跑通一次文档同步与一次光标广播
-- [ ] 页面内 React、Tiptap / prosemirror、yjs 各只有一份实例（有可复现的验证方法）
-- [ ] 结论（必须共享的模块清单、共享机制、加载顺序、体积变化）已回写本 spec §4.8，并经用户确认
+- [x] 用真实产物跑通一次文档同步与一次光标广播
+- [x] 页面内 React、Tiptap / prosemirror、yjs 各只有一份实例（有可复现的验证方法）
+- [x] 结论（必须共享的模块清单、共享机制、加载顺序、体积变化）已回写本 spec §4.8，并经用户确认
 
-**P3-1 实现**（清单在 P3-0 结论确认后补齐；以下为已确定项）
+**P3-1 实现**（方案 B）
 
-- [ ] `TextoryCollab.create()` 的类型随 d.ts 发布；实例上不存在 `setHTML` / `setJSON` / `clear`
-- [ ] 缺少前置脚本时给出明确的 `console.warn`，不抛错
-- [ ] `.ai/standalone-umd.md` 与 `api/standalone.md` 已更新
+- [x] `TextoryCollab.create()` 的类型随 d.ts 发布；实例上不存在 `setHTML` / `setJSON` / `clear`
+- [x] 缺少前置脚本时给出明确的 `console.warn`，不抛错
+- [x] `.ai/standalone-umd.md` 与 `api/standalone.md` 已更新
+- [x] 新入口同页创建普通与协同实例，旧包不变，provider 独立构建且不含第二份 Yjs
+- [x] 正式产物双端同步正文、选区与权限，卸载后不销毁传入的 doc 或 provider
+- [x] 全量构建、测试、external、React Doctor 和 demo 验证，记录最终体积
 
 ## 8. 开放问题
 
@@ -1035,7 +1064,7 @@ $collab-user-1 ~ $collab-user-8: ...;
    实验范围与新版差异见 §0.5。旧实验中的光标拦截和标题区间替换不能直接作为通过依据。若验证不通过，先改 spec 再改代码。
 3. **§0.1 的实现级决定**（D1–D4、D6–D16）未经逐题盘问，确认时请一并过目；有异议直接改。
 4. **状态条与光标的视觉**——没有设计稿，按 §3.3 的行为描述先行，P1 出截图后回填。
-5. **P3 的交付形式**——由 P3-0 技术验证的结论确定（Q29）；Q16a 保留为意向，不作为实现依据。
+5. **P3 的交付形式**——P3-0 三种方案已实测，用户已确认 §4.8 的 B（Q29）。
 6. **参考 server 的端口**——需避开 demo 已代理的 3001，P2 开工时定。
 7. **已知限制（v1 不处理）**：输入法组合期间到达的远端标题修改可能打断本次组合；多个客户端同时在同一个空白文档上完成首次同步，可能各自留下一个空段落；`Y.UndoManager` 没有深度上限。
 8. **后续独立需求（不在本 spec）**：Textory 无头运行（打通服务端解析内容与 HTML 派生）；IndexedDB 离线缓存；评论 / 批注；版本历史；「第三方扩展接入」中的覆盖内置扩展能力；Hocuspocus 与 y-websocket 之外 provider 的验证。

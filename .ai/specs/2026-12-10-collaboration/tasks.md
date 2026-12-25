@@ -26,8 +26,9 @@
 
 ## P3 独立脚本
 
-- [ ] 用真实产物验证依赖共享、文档同步和光标，回写 §4.8。
-- [ ] 验证方案另行确认后实现 TextoryCollab.create 与类型文档。
+- [x] 用真实产物验证依赖共享、文档同步和光标，回写 §4.8。
+- [x] P3-0 数据回写后，用户确认 B。
+- [x] 实现 TextoryCollab.create、适配示例、类型文档和浏览器验收。
 
 ## P0 验收依据
 
@@ -104,3 +105,21 @@ P0 使用最小的同名扩展触发守卫。首次同步、按人撤销、Yjs �
 | 7 | 通过。全仓 29 个构建任务、389 条 Vitest 测试、external 检查、demo 生产构建通过，联调页面无控制台错误。React Doctor 增量 74/100，无新增诊断。demo 全量复查 48/100，保留 19 个协同页以外的已有问题。Vite 仍报告大块和已有的动态导入警告。 |
 
 复现联调时先构建工作区，使用 Node 22+ 执行 `corepack pnpm --filter collab-server test`、`PLAYWRIGHT_PORT=5183 PLAYWRIGHT_CHANNEL=chrome corepack pnpm run test:collab`。后者需要本机 Chrome，使用已安装的 Playwright Chromium 时可省略 PLAYWRIGHT_CHANNEL。测试服务的快照保存在已忽略的 `dev/collab-server/.data/e2e`。本机服务仅作单进程联调，生产鉴权、集群持久化与离线页面重载不在本次验收内。
+
+## P3 验收依据
+
+2026-12-25，P2 已提交为 `13a0f78`。用户确认[规格 §4.8](./spec.md) 的 B 方案。截图见[独立脚本双端同步](./p3-standalone.png)。
+
+| 项 | 结果与证据 |
+| --- | --- |
+| P3-0 1 | 通过。[Chrome 实验](./experiments/standalone.mjs) 使用真实的 esbuild 浏览器脚本和本地服务，A、B、C 每组均通过双向输入、JSON、远端光标和选区断言。 |
+| P3-0 2 | 通过。[构建实验](./experiments/standalone-build.mjs) 检查 46 个 Tiptap、ProseMirror 和 Yjs 包的归属。运行时核验 React 引用、Doc 和 Editor 构造器、Node 与 Plugin 实例以及同步插件和 awareness 的文档身份。 |
+| P3-0 3 | 通过。共享列表、顺序、加载自检与体积见 §4.8。重新按锁文件安装后复测，方案 B 比 A 多 1,281 字节 gzip，保留传输层独立性。 |
+| P3-1 1 | 通过。发布声明导出 TextoryCollabAPI、CollabOptions、CollabInstance。运行 `corepack pnpm test:collab-types` 严格编译正反例。Playwright 检查实例没有 setHTML、setJSON、clear。 |
+| P3-1 2 | 通过。`test/standalone-collab.spec.ts` 检验缺 React、ReactDOM、TextoryCollab.Y、重复入口、旧入口冲突、错误 doc 与 provider。原全局保留。单测另测不完整的 awareness。 |
+| P3-1 3 | 通过。更新 standalone-umd、API、协同指南与文档导航。Chrome 打开 API 章节和本地双栏页面，控制台无错误。 |
+| P3-1 4 | 通过。用 P2 提交的 standalone 源码和相同依赖重建，两个旧 JS 的 SHA-256 与 P3 一致。新 JS 2,363,065 B，gzip 757,532 B。开发示例的 provider 独立构建，metafile 无内联 yjs。同页的普通编辑器共用 Editor 构造器。 |
+| P3-1 5 | 通过。正式 JS 脚本覆盖正文、标题、光标、选区、只读切换和独立卸载。三个单测覆盖挂载前选项、首次同步、回调、身份保护、销毁与无效 provider。 |
+| P3-1 6 | 通过。全量 29 个构建任务、43 文件 392 条 Vitest、7 条 Playwright、2 条参考服务测试、external 和 Tiptap 版本检查、demo 生产构建均通过。React Doctor 增量 74/100，无新增诊断，standalone 全量 100/100。demo 构建保留已有的大块和动态导入警告。 |
+
+工作区先执行 `corepack pnpm build`，再按 P2 的联网复现命令运行 `test:collab`，会自动生成本地示例需要的 provider 脚本。手动验证可先运行 `corepack pnpm --filter standalone-demo build:provider`，启动 editor-demo 和参考服务后打开 `/standalone-demo/collab.html?room=example`。此页面供本地开发，部署时需自行提供 provider、认证与服务端授权。

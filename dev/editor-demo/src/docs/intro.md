@@ -32,6 +32,7 @@ description: Textory 文档首页
 | [Markdown 支持](/docs/guide/markdown) | 想粘贴 Markdown 自动转换 / 输出 Markdown 的开发者 |
 | [性能与大文档](/docs/guide/performance) | 关心大文档打字卡顿、超大表格成本量化的开发者 |
 | [`<script>` 标签引入](/docs/guide/script-tag) | 非 React 项目用 UMD bundle 直接挂编辑器 |
+| [Standalone 协同脚本](/docs/api/standalone#textorycollabcreate) | 用 TextoryCollab.create 接入协同，复用页面上的 Yjs |
 | [Standalone 在线示例](/docs/guide/standalone-demos) | 在文档里直接体验 5 个 UMD 用法 |
 | [Editor API](/docs/api/editor) | 完整 props 与事件参考 |
 

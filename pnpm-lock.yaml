@@ -237,9 +237,27 @@ importers:
 
   dev/standalone-demo:
     devDependencies:
+      '@hocuspocus/provider':
+        specifier: 4.10.0
+        version: 4.10.0(y-protocols@1.0.7(yjs@13.6.32))(yjs@13.6.32)
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.0
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: ^18.3.1
+        version: 18.3.1(react@18.3.1)
       vite:
         specifier: ^5.4.0
         version: 5.4.0(@types/node@25.9.5)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)
+      y-protocols:
+        specifier: ^1.0.7
+        version: 1.0.7(yjs@13.6.32)
+      yjs:
+        specifier: ^13.6.32
+        version: 13.6.32
 
   packages/editor-collab:
     dependencies:
@@ -1390,6 +1408,9 @@ importers:
       '@textory/editor':
         specifier: workspace:^
         version: link:../editor-main
+      '@textory/editor-collab':
+        specifier: workspace:^
+        version: link:../editor-collab
     devDependencies:
       '@tiptap/core':
         specifier: 3.35.2
@@ -1418,6 +1439,9 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+      yjs:
+        specifier: ^13.6.32
+        version: 13.6.32
 
 packages:
 

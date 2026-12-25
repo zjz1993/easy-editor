@@ -38,7 +38,8 @@
 - [x] `dev/collab-server/server.test.mjs` 与 `test/collaboration.spec.ts` — 文件恢复、原子迁移和跨浏览器上下文联调
 
 - [ ] `editor-context` — Provider、hooks（useEditorProps 默认值合并等）
-- [ ] `standalone` — adapter / create（偏集成，可放最后或改用 e2e）
+- [x] `standalone` — 协同工厂，普通编辑器与协同共存，加载顺序及共享依赖
+- [ ] `standalone` — 普通编辑器上传适配器与其余命令队列分支
 
 ## 完成记录
 
@@ -58,3 +59,4 @@
 | 2026-12-25 | 协同 P0，`collaboration.test.tsx`、`uploadEntries.test.tsx`、`uploadPreview.test.tsx`、链接及 Word 导入 | 本轮未重测覆盖率 | 新增 18 条用例，覆盖扩展冲突与协同守卫、权限切换、标题输入、上传入口与预览回收。40 个文件共 346 条测试通过。 |
 | 2026-12-25 | 协同 P1，`editor-collab/src/peers.test.tsx` 和 `title.test.ts` | 本轮未重测覆盖率 | 新增 43 条用例，42 个文件共 389 条通过。使用独立 Y.Doc 和 Awareness 交换更新。 |
 | 2026-12-25 | 协同 P2 参考服务与 Playwright | 不计入 Vitest 覆盖率 | Node 集成测试 2 条、双端浏览器测试 5 条通过。全量 Vitest 389 条通过。 |
+| 2026-12-25 | 协同 P3 standalone 工厂和脚本入口 | 本轮未重测覆盖率 | 新增 3 条 Vitest、2 条 Playwright，严格编译发布声明。全量 392 条单测、7 条联网测试通过。 |
