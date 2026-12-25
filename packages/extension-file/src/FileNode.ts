@@ -12,7 +12,8 @@ import type {FileNodeAttributes} from '@textory/context';
  * rather than an opaque custom element. The React NodeView takes over
  * rendering inside the editor for a richer card UI.
  */
-export const FileNode = Node.create({
+export const FileNode = Node.create<{lockWhenReadonly?: boolean}>({
+  addOptions: () => ({lockWhenReadonly: true}),
   name: BLOCK_TYPES.FILE,
   group: 'block',
   // [drag-handle] 原生 draggable 关闭,统一由 @textory/extension-drag-handle 处理。
@@ -21,7 +22,7 @@ export const FileNode = Node.create({
   //   return this.editor.isEditable;
   // },
   selectable() {
-    return this.editor.isEditable;
+    return this.options.lockWhenReadonly === false || this.editor.isEditable;
   },
   addAttributes(): Partial<Record<keyof FileNodeAttributes, any>> {
     return {

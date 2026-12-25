@@ -1,4 +1,4 @@
-import type {JSONContent} from '@tiptap/core';
+import type {AnyExtension, JSONContent} from '@tiptap/core';
 import type {Editor as TiptapEditor} from '@tiptap/react';
 import type {IFileProps, IImageProps, IVideoProps} from './imageProps.ts';
 import type {CSSProperties} from "react";
@@ -15,6 +15,8 @@ export type {ITitleProps} from "./titleProps.ts";
 export type AlignType = 'left' | 'center' | 'right';
 
 export type TTextoryEditorProps = {
+  /** Appended once at mount. Remount with a new key to replace extensions. */
+  extensions?: AnyExtension[];
   title?: string;
   content?: string | JSONContent;
   maxCount?: number;

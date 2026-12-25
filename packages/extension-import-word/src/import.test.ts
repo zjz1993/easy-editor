@@ -177,3 +177,12 @@ describe('导入图片上传协议', () => {
     await expect(uploadImage(() => '', file)).rejects.toThrow();
   });
 });
+
+it('插入模式不替换整篇文档', async () => {
+  const options = importOptions(new File([await fixture(para('正文'))], 'ok.docx'));
+  const insertContent = vi.fn();
+  Object.assign(options.editor.commands, {insertContent});
+  await importWORD({...options, mode: 'insert'});
+  expect(insertContent).toHaveBeenCalledWith('<p>正文</p>');
+  expect(options.editor.commands.setContent).not.toHaveBeenCalled();
+});

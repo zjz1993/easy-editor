@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef} from 'react';
 import {useEditor} from '@tiptap/react';
-import type {EditorEvents, JSONContent} from '@tiptap/core';
+import type {AnyExtension, EditorEvents, JSONContent} from '@tiptap/core';
 import type {EditorProps} from '@tiptap/pm/view';
 import {isEqual} from 'lodash-es';
 
@@ -13,7 +13,8 @@ interface UseTiptapWithSyncOptions {
   transformContent?: (content: JSONContent) => JSONContent;
   editable: boolean;
   placeholder?: string;
-  extensions: any[];
+  extensions: AnyExtension[];
+  syncContent?: boolean;
   editorProps?: EditorProps;
   autofocus?: 'start' | 'end' | boolean;
   onUpdate?: (props: EditorEvents['update']) => void;
@@ -49,6 +50,7 @@ export function useTiptapWithSync({
   editable,
   placeholder,
   extensions,
+  syncContent = true,
   autofocus,
   onUpdate,
   editorProps,
@@ -65,8 +67,8 @@ export function useTiptapWithSync({
 
   // 初始 content：JSON 形式先过 transformContent
   const initialContent = useMemo(
-    () => applyTransform(content, transformContent),
-    [content, transformContent],
+    () => syncContent ? applyTransform(content, transformContent) : '',
+    [content, transformContent, syncContent],
   );
 
   // 可选字段仅在真的传入时才写进 options：显式传 undefined 会覆盖 Tiptap
@@ -84,12 +86,14 @@ export function useTiptapWithSync({
     },
   });
 
-  // 👇 外部 editable 改变时同步
+  // 协同包负责首次同步与权限变化时的视图刷新，避免同一次切换派发两次。
+  const ownsPermission = extensions.some(ext => ext.name === 'textoryCollab');
   useEffect(() => {
-    if (editor && editor.isEditable !== editable) {
-      editor.setEditable(editable);
+    if (editor && !ownsPermission && editor.options.editable !== editable) {
+      editor.setEditable(editable, false);
+      editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
     }
-  }, [editable, editor]);
+  }, [editable, editor, ownsPermission]);
 
   // 👇 content 改变时同步
   // 用 ref 记录上次应用到 editor 的 content，配合 deep equal 跳过语义相同的重复设置。
@@ -109,12 +113,12 @@ export function useTiptapWithSync({
   //   deep equal 在引用变化但语义等价时跳过，根治以上三种场景。
   const lastAppliedContentRef = useRef<any>(content);
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !syncContent) return;
     if (isEqual(lastAppliedContentRef.current, content)) return;
     const transformed = applyTransform(content, transformContent);
     editor.commands.setContent(transformed, {});
     lastAppliedContentRef.current = content;
-  }, [content, editor, transformContent]);
+  }, [content, editor, transformContent, syncContent]);
 
   // 👇 placeholder 改变时同步
   useEffect(() => {
@@ -128,18 +132,6 @@ export function useTiptapWithSync({
     // 触发重绘
     editor.view.dispatch(editor.state.tr);
   }, [placeholder, editor]);
-
-  // 👇 extensions 改变时同步（可选）
-  useEffect(() => {
-    if (!editor) return;
-
-    // 理论上 Tiptap 不支持 runtime 替换 extensions
-    // 但我们可以更新 options，或者让用户自定义行为
-    // 这里只做简单触发更新
-    editor.setOptions({
-      extensions,
-    });
-  }, [extensions, editor]);
 
   return editor;
 }

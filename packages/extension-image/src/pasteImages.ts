@@ -3,7 +3,7 @@ import {Fragment, type Node, Slice} from '@tiptap/pm/model';
 import type {IImageProps, RcFile} from '@textory/context';
 import {IntlComponent, message} from '@textory/editor-common';
 import {isImageExt} from '@textory/editor-utils';
-import {removeUploadProgress, updateUploadProgress} from '@textory/extension-upload';
+import {removeUploadProgress, startUpload, updateUploadProgress, uploadPluginKey} from '@textory/extension-upload';
 
 type Options = Partial<IImageProps>;
 const marker = '\uFFFC';
@@ -31,12 +31,12 @@ async function finishImage(editor: Editor, options: Options, file: RcFile) {
   const key = file.uid;
   let active = true;
   const progress = (n: number) => {
-    if (active && !editor.isDestroyed) updateUploadProgress(editor, key, n);
+    if (active && !editor.isDestroyed && uploadPluginKey.getState(editor.state)?.progressMap[key] !== undefined) updateUploadProgress(editor, key, n);
   };
   let src: string | undefined;
   try {
     options.onImageStartUpload?.();
-    progress(0);
+    startUpload(editor, key, file);
     const url = await imageSource(file, options.onImageUpload, progress);
     if (typeof url === 'string' && url) src = url;
   } catch {
@@ -45,8 +45,10 @@ async function finishImage(editor: Editor, options: Options, file: RcFile) {
     active = false;
   }
   if (editor.isDestroyed) return;
-  editor.chain().setMeta('addToHistory', false)
-    .updateImageByUploadKey(key, {src, isError: !src}).run();
+  if (editor.isEditable) {
+    editor.chain().setMeta('addToHistory', false)
+      .updateImageByUploadKey(key, src ? {src, isError: false} : {isError: true}).run();
+  }
   removeUploadProgress(editor, key);
   options.onImageEndUpload?.();
 }

@@ -60,7 +60,9 @@ export function autolink(options: AutolinkOptions): Plugin {
        * Prevent autolink if the transaction is not a document change or if the transaction has the meta `preventAutolink`.
        */
       const preventAutolink = transactions.some(transaction =>
-        transaction.getMeta('preventAutolink'),
+        transaction.getMeta('preventAutolink') ||
+        transaction.getMeta('y-sync$')?.isChangeOrigin ||
+        transaction.getMeta('y-sync')?.isChangeOrigin,
       );
 
       /**

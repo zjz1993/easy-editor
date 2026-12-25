@@ -15,10 +15,10 @@ import type {IVideoProps} from '@textory/context';
  * Mirrors `FileExtension` shape — single Node + Extension wrapper with
  * insert/update commands.
  */
-const VideoExtension = Extension.create<Partial<IVideoProps>>({
+const VideoExtension = Extension.create<Partial<IVideoProps> & {lockWhenReadonly?: boolean}>({
   name: 'videoAttachment',
   addExtensions() {
-    return [VideoNode];
+    return [VideoNode.configure({lockWhenReadonly: this.options.lockWhenReadonly ?? true})];
   },
   addCommands() {
     return {

@@ -1,5 +1,5 @@
-import {useMemo} from 'react';
-import type {AnyExtension} from '@tiptap/core';
+import {useEffect, useMemo, useState} from 'react';
+import {flattenExtensions, type AnyExtension} from '@tiptap/core';
 import type {TTextoryEditorProps} from '@textory/context';
 import {BLOCK_TYPES, wrapBlockExtensions} from '@textory/editor-utils';
 import StarterKit from '@tiptap/starter-kit';
@@ -48,10 +48,7 @@ export interface EditorExtensionsInfo {
 /**
  * 组装编辑器的完整扩展集合 + 解析 features 开关。
  *
- * extensions 用 useMemo 包裹（P1-3）：useTiptapWithSync 内部对
- * extensions 引用变化会触发 `editor.setOptions({extensions})`——
- * 全量重建 schema 的昂贵操作。memo 依赖只放真正影响扩展配置的值；
- * features 只在 mount 时生效（root 有运行时变更警告），配置一次定型。
+ * Schema 和插件只能在创建时组装。保留外部扩展实例，避免重渲染时替换会话。
  *
  * 注意：AttachmentExtension 沿用原始 `props.imageProps`（未合并默认值），
  * 与拆分前行为保持一致。
@@ -60,6 +57,14 @@ export function useEditorExtensions(
   props: TTextoryEditorProps,
   mergedProps: TTextoryEditorProps,
 ): EditorExtensionsInfo {
+  const [extra] = useState(() => props.extensions?.slice() ?? []);
+  useEffect(() => {
+    const current = props.extensions ?? [];
+    if (current.length !== extra.length || current.some((item, i) => extra[i] !== item)) {
+      console.warn('[Textory] extensions are mount-only. Change the editor key to reload them.');
+    }
+  }, [props.extensions, extra]);
+  const isCollaborative = extra.some(item => item.name === 'collaboration');
   const isOutlineEnabled = mergedProps.features?.outline ?? true;
   const isImportWordEnabled = mergedProps.features?.importWord ?? false;
   const isTextBubbleEnabled = mergedProps.features?.textBubbleToolbar ?? true;
@@ -78,6 +83,7 @@ export function useEditorExtensions(
   const extensions = useMemo<AnyExtension[]>(() => {
     const blockExtensions: AnyExtension[] = [
       StarterKit.configure({
+        ...(isCollaborative && {undoRedo: false}),
         bold: false,
         codeBlock: false,
         underline: false,
@@ -126,23 +132,18 @@ export function useEditorExtensions(
       }),
       TaskList,
       TaskItem,
-      AttachmentExtension.configure(props.imageProps),
-      // FileExtension gated by features.fileUpload. When disabled, neither
-      // the extension nor the toolbar button are mounted — paste/drop of
-      // non-image files becomes a no-op (fileUploader ref is not assigned).
-      ...(isFileUploadEnabled
-        ? [FileExtension.configure(mergedProps.fileProps)]
+      AttachmentExtension.configure({...props.imageProps, lockWhenReadonly: !isCollaborative}),
+      // 协同端只关闭入口，保留媒体节点，避免丢弃其他人写入的内容。
+      ...(isCollaborative || isFileUploadEnabled
+        ? [FileExtension.configure({...mergedProps.fileProps, lockWhenReadonly: !isCollaborative})]
         : []),
-      // VideoExtension gated by features.videoUpload. Same pattern as file:
-      // extension + toolbar button + videoUploader ref are all skipped when
-      // disabled, so paste/drop of video files becomes a no-op.
-      ...(isVideoUploadEnabled
-        ? [VideoExtension.configure(mergedProps.videoProps)]
+      ...(isCollaborative || isVideoUploadEnabled
+        ? [VideoExtension.configure({...mergedProps.videoProps, lockWhenReadonly: !isCollaborative})]
         : []),
       SlashCommand
     ];
 
-    return [
+    const builtins = [
       ...wrapBlockExtensions(
         blockExtensions,
         [P, H, CL, OL, UL, QUOTE, HR, TL, IMG, BLOCK_TYPES.FILE, BLOCK_TYPES.VIDEO],
@@ -177,7 +178,25 @@ export function useEditorExtensions(
       // 浏览器原生 Ctrl+F 不被拦截。
       ...(isSearchReplaceEnabled ? [SearchReplace] : []),
     ];
+    if (!extra.length) return builtins;
+    // StarterKit 等组合扩展也包含需要保护的子节点和标记。
+    const names = new Set(flattenExtensions(builtins).map(ext => ext.name));
+    const accepted = extra.filter(ext => {
+      const group = flattenExtensions([ext]);
+      const duplicate = group.find(item => names.has(item.name));
+      if (duplicate) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[Textory] Duplicate extension ignored:', duplicate.name);
+        }
+        return false;
+      }
+      group.forEach(item => names.add(item.name));
+      return true;
+    });
+    return [...builtins, ...accepted];
   }, [
+    extra,
+    isCollaborative,
     props.imageProps,
     isFileUploadEnabled,
     isVideoUploadEnabled,

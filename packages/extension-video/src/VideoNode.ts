@@ -28,11 +28,12 @@ export const VideoNode = Node.create<VideoOptions>({
   //   return this.editor.isEditable;
   // },
   selectable() {
-    return this.editor.isEditable;
+    return this.options.lockWhenReadonly === false || this.editor.isEditable;
   },
 
   addOptions() {
     return {
+      lockWhenReadonly: true,
       inline: false,
       HTMLAttributes: {},
       minWidth: 200,

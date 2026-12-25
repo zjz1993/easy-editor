@@ -20,11 +20,12 @@ export const ImageNode = Node.create<ImageOptions>({
   group: 'inline',
   inline: true,
   draggable() {
-    return this.editor.isEditable;
+    return this.options.lockWhenReadonly === false || this.editor.isEditable;
   },
 
   addOptions() {
     return {
+      lockWhenReadonly: true,
       inline: false,
       allowBase64: false,
       HTMLAttributes: {},
@@ -33,7 +34,7 @@ export const ImageNode = Node.create<ImageOptions>({
   },
 
   selectable() {
-    return this.editor.isEditable;
+    return this.options.lockWhenReadonly === false || this.editor.isEditable;
   },
 
   addAttributes(): Partial<Record<keyof ImageNodeAttributes, any>> {

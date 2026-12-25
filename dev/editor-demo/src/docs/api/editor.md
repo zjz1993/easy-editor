@@ -25,9 +25,38 @@ import Editor from '@textory/editor';
 | `className` | `string` | — | 容器 className |
 | `style` | `CSSProperties` | — | 容器样式 |
 | `autoFocus` | `boolean \| 'start' \| 'end'` | `false` | 是否自动聚焦 |
+| `extensions` | `AnyExtension[]` | `[]` | 创建时追加 Tiptap 扩展，内置同名扩展优先 |
+| `titleProps.canEditTitle` | `boolean` | `true` | 设为 false 锁定标题，运行时可切换 |
+| `titleProps.onTitleInput` | `(title: string, displayedBefore: string) => void` | — | 仅用户输入触发，第二个参数为输入前实际显示的标题 |
 | `features` | `FeatureFlags` | `{ outline: true }` | 可选功能的启用/停用开关，详见 [功能开关](#功能开关features) |
 | `transformContent` | `(json: JSONContent) => JSONContent` | — | JSON content 预处理钩子，在传入 Tiptap 前对 JSON 做清洗/转换，详见 [内容预处理](#内容预处理transformcontent) |
 | `onEditorReady` | `(editor: Editor) => void` | — | 内部 Tiptap Editor 实例就绪后触发一次。一般 React 项目无需使用（拿 editor 走 `useEditorInstance()`），主要给 UMD 桥接层（`@textory/standalone`）等非 React 集成场景用 |
+
+## 追加扩展和标题输入
+
+`extensions` 仅在创建编辑器时读取。保持扩展实例稳定，替换扩展时更改 React 的 `key`。运行时替换会告警。与内置扩展重名的扩展会被忽略，组合扩展包含冲突项时会跳过整个组合。
+
+```tsx
+import { Extension } from '@tiptap/core';
+import Editor from '@textory/editor';
+
+const extensions = [Extension.create({ name: 'documentMetrics' })];
+
+function DocumentEditor({ editable }: { editable: boolean }) {
+  return <Editor extensions={extensions} editable={editable}
+    titleProps={{ canEditTitle: editable, onTitleInput: (title, displayedBefore) => {
+      console.debug(displayedBefore.length, title.length);
+    } }} />;
+}
+```
+
+普通编辑器的标题独立于正文权限。需要一起锁定时，将同一布尔值传给 `editable` 和 `canEditTitle`。`onTitleChange` 仍接收用户输入和外部标题回显。
+
+若扩展列表包含名为 `collaboration` 的扩展，文档由同步层提供。编辑器忽略初始与后续 `content`，关闭内置撤销历史，Word 导入插入当前选区。关闭附件或视频上传只禁用入口，仍可显示其他成员插入的节点。接入方需自行配置同步连接与服务端权限。
+
+## 上传兼容性
+
+上传期间，单人及协同编辑器的 JSON 中 `src` 为 `null`，通过 `uploadKey` 定位节点。预览地址和进度只在本地保存，HTML 与 JSON 均不含本地 `blob:` 地址。建议等上传结束再导出。上传失败会标记节点，浏览器加载失败只影响当前页面。
 
 ## 功能开关（features）
 

@@ -61,7 +61,7 @@ const uploadImage = (
         // }
       }
       setTimeout(() => {
-        uploader?.uploader.uploadFiles(files);
+        if (!view.isDestroyed && view.editable) uploader?.uploader.uploadFiles(files);
       }, 0);
       view.dispatch(tr);
     };
@@ -106,6 +106,7 @@ const getCoords = e => {
 };
 
 const dropPaste = (view: EditorView, e: any, ignoreCoords?: any) => {
+  if (!view.editable) return false;
   const files = getFilesFromEvent(e, view);
   const coords = ignoreCoords ? null : getCoords(e);
   if (uploadImage(view as unknown as AnyEditorView, files, coords)) {

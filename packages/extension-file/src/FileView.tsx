@@ -1,10 +1,10 @@
+import {useIsEditable} from '@textory/context';
 import {NodeViewWrapper, useEditorState} from '@tiptap/react';
 import type {NodeViewProps} from '@tiptap/core';
 import cx from 'classnames';
-import {Iconfont} from '@textory/editor-common';
+import {Iconfont, IntlComponent} from '@textory/editor-common';
 import {uploadPluginKey} from '@textory/extension-upload';
 import {type FC, useMemo} from 'react';
-import {isEmpty} from 'lodash-es';
 import FileErrorView from './FileErrorView.tsx';
 import {formatBytes, getIcon} from './utils/index.ts';
 
@@ -54,17 +54,13 @@ const ProgressRing: FC<{ percent: number }> = ({ percent }) => {
 
 const FileView: FC<NodeViewProps> = props => {
   const { node, editor, view, getPos, selected } = props;
+  const isEditable = useIsEditable(editor);
   const { attrs } = node;
   const { src, name, size, ext, uploadKey, id, isError } = attrs;
 
   const percent = useEditorState({
     editor,
-    selector: ({ editor }) => {
-      const pluginState = uploadPluginKey.getState(editor.state);
-      const map = pluginState?.progressMap;
-      if (!map || isEmpty(map)) return undefined;
-      return uploadKey ? (map[uploadKey] ?? 0) : (map[id] ?? 0);
-    },
+    selector: ({editor}) => uploadPluginKey.getState(editor.state)?.progressMap[uploadKey || id],
   });
 
   const iconName = useMemo(() => getIcon(ext), [ext]);
@@ -79,6 +75,7 @@ const FileView: FC<NodeViewProps> = props => {
   };
 
   const handleClickCard = () => {
+    if (!editor.isEditable) return;
     const pos = getPos();
     if (typeof pos !== 'number') return;
     editor.chain().setNodeSelection(pos).run();
@@ -90,7 +87,7 @@ const FileView: FC<NodeViewProps> = props => {
         className={cx('textory-file-container', 'textory-block-container')}
         as="div"
       >
-        <FileErrorView onRemove={handleRemove} />
+        <FileErrorView onRemove={isEditable ? handleRemove : undefined} />
       </NodeViewWrapper>
     );
   }
@@ -103,7 +100,7 @@ const FileView: FC<NodeViewProps> = props => {
       <div
         className={cx(
           'textory-file-card',
-          selected && editor.isEditable && 'textory-file-card--selected',
+          selected && isEditable && 'textory-file-card--selected',
         )}
         onClick={handleClickCard}
       >
@@ -117,8 +114,9 @@ const FileView: FC<NodeViewProps> = props => {
             <div className="textory-file-card__size">{formattedSize}</div>
           )}
         </div>
+        {!src && uploadKey && percent === undefined && <span>{IntlComponent.get('collab.media.uploading')}</span>}
         {percent !== undefined && <ProgressRing percent={percent} />}
-        {editor.isEditable && (
+        {isEditable && (
           <Iconfont
             type="icon-close"
             className="textory-file-card__remove"
@@ -128,7 +126,7 @@ const FileView: FC<NodeViewProps> = props => {
             }}
           />
         )}
-        {src && !editor.isEditable && (
+        {src && !isEditable && (
           <a
             href={src}
             download={name ?? undefined}

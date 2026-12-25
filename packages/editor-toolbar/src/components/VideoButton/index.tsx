@@ -4,12 +4,8 @@ import type {TToolbarWrapperProps} from '../../types/index.ts';
 import UploadNetworkVideoModal from './UploadNetworkVideoModal.tsx';
 import ToolbarContext from '../../context/toolbarContext.ts';
 import cx from 'classnames';
-import {v4 as uuid} from 'uuid';
+import {mediaUpload} from '../../utils/mediaUpload';
 import ToolbarItemButtonWrapper from '../ToolbarItemButtonWrapper';
-import {
-  removeUploadProgress,
-  updateUploadProgress,
-} from '@textory/extension-upload';
 import {makeCustomRequest} from '../../utils/makeCustomRequest.ts';
 
 /**
@@ -71,45 +67,7 @@ const VideoButton: FC<TToolbarWrapperProps> = props => {
                   acceptErrMsg="支持的视频格式：mp4、webm、mov、m4v"
                   multiple
                   beforeUpload={onVideoBeforeUpload}
-                  onError={(_, _a, file) => {
-                    const uploadKey = (file as any).__videoUploadKey;
-                    if (!uploadKey) return;
-                    editor.commands.updateVideoByUploadKey(uploadKey, {
-                      src: undefined,
-                      isError: true,
-                    });
-                    removeUploadProgress(editor, uploadKey);
-                  }}
-                  onProgress={(event, file) => {
-                    const uploadKey = (file as any).__videoUploadKey;
-                    if (!uploadKey) return;
-                    updateUploadProgress(editor, uploadKey, event.percent);
-                  }}
-                  onStart={file => {
-                    const uploadKey = uuid();
-                    (file as any).__videoUploadKey = uploadKey;
-                    onVideoStartUpload?.();
-                    editor
-                      .chain()
-                      .focus()
-                      .setVideo({
-                        uploadKey,
-                        src: URL.createObjectURL(file),
-                        name: file.name,
-                        size: file.size,
-                      })
-                      .run();
-                    updateUploadProgress(editor, uploadKey, 0);
-                  }}
-                  onSuccess={(res, file) => {
-                    const uploadKey = (file as any).__videoUploadKey;
-                    if (!uploadKey) return;
-                    editor.commands.updateVideoByUploadKey(uploadKey, {
-                      src: res.data,
-                    });
-                    removeUploadProgress(editor, uploadKey);
-                    onVideoEndUpload?.();
-                  }}
+                  {...mediaUpload(editor, 'video', onVideoStartUpload, onVideoEndUpload)}
                   maxFileSize={maxFileSize}
                   customRequest={makeCustomRequest(onVideoUpload)}
                 >

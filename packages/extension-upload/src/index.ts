@@ -1,5 +1,5 @@
 export { UploadExtension } from './UploadExtension.ts';
-export { updateUploadProgress, removeUploadProgress } from './utils/progress.ts';
+export { startUpload, updateUploadProgress, removeUploadProgress } from './utils/progress.ts';
 export {
   uploadPluginKey,
   /** @deprecated alias kept for backwards compatibility. */

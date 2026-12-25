@@ -98,8 +98,13 @@ export async function importWORD(options: ImportWORDOptions): Promise<void> {
       );
     }
 
-    // Replace entire document content
-    editor.commands.setContent(html, {emitUpdate: true});
+    if (editor.isDestroyed) return;
+    if (options.mode === 'insert') {
+      if (editor.isEditable === false) return;
+      editor.commands.insertContent(html);
+    } else {
+      editor.commands.setContent(html, {emitUpdate: true});
+    }
 
     onImportComplete?.(editor.getJSON());
   } catch (error) {

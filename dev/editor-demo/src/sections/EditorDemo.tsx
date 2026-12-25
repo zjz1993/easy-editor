@@ -1,17 +1,18 @@
+import {Extension} from '@tiptap/core';
 import Editor, { type EditorRef } from '@textory/editor';
 import { useState, type FC, MutableRefObject } from 'react';
 import { DEMO_HTML } from '../data/demoContent';
 
+// 创建期扩展保持稳定引用，编辑器重挂载时重新触发 onCreate。
+const demoExtensions = [Extension.create({
+  name: 'demoEditor',
+  onCreate() {
+    this.editor.view.dom.dataset.demo = 'textory';
+  },
+})];
+
 interface EditorDemoProps {
   editorRef: MutableRefObject<EditorRef | null>;
-}
-
-export function delay(delayTime: number = 2) {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve('resolved');
-    }, delayTime * 1000);
-  });
 }
 
 const EditorDemo: FC<EditorDemoProps> = ({ editorRef }) => {
@@ -78,6 +79,13 @@ const EditorDemo: FC<EditorDemoProps> = ({ editorRef }) => {
             title="Textory 示例文档"
             editable={canEdit}
             features={features}
+            extensions={demoExtensions}
+            titleProps={{
+              canEditTitle: canEdit,
+              onTitleInput: (title, displayedBefore) => {
+                console.debug('title length', displayedBefore.length, title.length);
+              },
+            }}
             imageProps={{
               maxFileSize: 5 * 1024 * 1024,
               onImageStartUpload:() => {

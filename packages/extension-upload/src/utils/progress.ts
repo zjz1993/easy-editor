@@ -29,3 +29,21 @@ export const removeUploadProgress = (editor: Editor, id: string) => {
 
   editor.view.dispatch(tr);
 };
+
+/** Register a local preview after inserting the placeholder synchronously. */
+export function startUpload(editor: Editor, id: string, file?: File) {
+  if (editor.isDestroyed || !uploadPluginKey.getState(editor.state)) return;
+  const register = (preview: string | null) => {
+    editor.view.dispatch(editor.state.tr.setMeta(uploadPluginKey, {type: 'start', id, preview}));
+  };
+  if (!file || !URL.createObjectURL) return register(null);
+  const preview = URL.createObjectURL(file);
+  try {
+    register(preview);
+  } finally {
+    // A filtered transaction never reaches the plugin, so it cannot own the URL.
+    if (uploadPluginKey.getState(editor.state)?.previewMap[id] !== preview) {
+      URL.revokeObjectURL(preview);
+    }
+  }
+}

@@ -2,12 +2,8 @@ import {Iconfont, IntlComponent, Upload} from '@textory/editor-common';
 import {type FC, useContext} from 'react';
 import type {TToolbarWrapperProps} from 'src/types/index.ts';
 import ToolbarContext from '../../context/toolbarContext.ts';
-import {v4 as uuid} from 'uuid';
+import {mediaUpload} from '../../utils/mediaUpload';
 import ToolbarItemButtonWrapper from '../ToolbarItemButtonWrapper';
-import {
-  removeUploadProgress,
-  updateUploadProgress,
-} from '@textory/extension-upload';
 import {makeCustomRequest} from '../../utils/makeCustomRequest.ts';
 
 /**
@@ -53,46 +49,7 @@ const FileButton: FC<TToolbarWrapperProps> = props => {
         acceptErrMsg={IntlComponent.get('file.upload.unsupported.format')}
         multiple
         beforeUpload={onFileBeforeUpload}
-        onError={(_, _a, file) => {
-          const uploadKey = (file as any).__fileUploadKey;
-          if (!uploadKey) return;
-          editor.commands.updateFileByUploadKey(uploadKey, { isError: true });
-          removeUploadProgress(editor, uploadKey);
-        }}
-        onProgress={(event, file) => {
-          const uploadKey = (file as any).__fileUploadKey;
-          if (!uploadKey) return;
-          updateUploadProgress(editor, uploadKey, event.percent);
-        }}
-        onStart={file => {
-          const uploadKey = uuid();
-          (file as any).__fileUploadKey = uploadKey;
-          onFileStartUpload?.();
-          const name = file.name;
-          const size = file.size;
-          const ext = name.split('.').pop()?.toLowerCase() ?? '';
-          editor
-            .chain()
-            .focus()
-            .setFile({
-              uploadKey,
-              name,
-              size,
-              ext,
-              src: '',
-            })
-            .run();
-          updateUploadProgress(editor, uploadKey, 0);
-        }}
-        onSuccess={(res, file) => {
-          const uploadKey = (file as any).__fileUploadKey;
-          if (!uploadKey) return;
-          editor.commands.updateFileByUploadKey(uploadKey, {
-            src: res.data,
-          });
-          removeUploadProgress(editor, uploadKey);
-          onFileEndUpload?.();
-        }}
+        {...mediaUpload(editor, 'file', onFileStartUpload, onFileEndUpload)}
         maxFileSize={maxFileSize}
         customRequest={makeCustomRequest(onFileUpload)}
       >

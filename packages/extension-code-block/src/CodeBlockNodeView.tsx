@@ -1,3 +1,4 @@
+import {useIsEditable} from '@textory/context';
 import type {NodeViewProps} from '@tiptap/core';
 import {NodeViewContent, NodeViewWrapper} from '@tiptap/react';
 import classNames from 'classnames';
@@ -18,7 +19,7 @@ export const CodeBlockNodeView: React.FC<NodeViewProps> = ({
   extension,
   getPos,
 }) => {
-  const { isEditable } = editor;
+  const isEditable = useIsEditable(editor);
   const $container = useRef<HTMLPreElement>(null);
   const inputRef = useRef<HTMLInputElement>();
   const [search, setSearch] = useState('');

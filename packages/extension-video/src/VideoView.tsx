@@ -3,9 +3,9 @@ import type {NodeViewProps} from '@tiptap/core';
 import cx from 'classnames';
 import {isViewEditable} from '@textory/editor-utils';
 import {IntlComponent, message, Popover} from '@textory/editor-common';
-import {useEditorContext} from '@textory/context';
+import {useEditorContext, useIsEditable} from '@textory/context';
 import {type FC, useCallback, useRef, useState} from 'react';
-import {isEmpty, isNil} from 'lodash-es';
+import {isNil} from 'lodash-es';
 import useHandleChangeVideoSize from './hooks/useHandleChangeVideoSize.ts';
 import VideoNodeToolbar from './VideoNodeToolbar.tsx';
 import {uploadPluginKey} from '@textory/extension-upload';
@@ -38,26 +38,19 @@ const VideoView: FC<NodeViewProps> = props => {
   const {props: editorProps} = useEditorContext();
   const onPosterUpload = editorProps.videoProps?.onPosterUpload;
   const {updateAttributes, node, selected, editor, view, getPos} = props;
+  const isEditable = useIsEditable(editor);
   const {attrs} = node;
+  const [failedSrc, setFailedSrc] = useState<string>();
   const {
     width,
     height,
-    src,
+    src: remoteSrc,
     poster,
     textAlign,
     id,
     uploadKey,
     isError,
   } = attrs;
-  // Pick which error message to surface when `isError` is set. Network
-  // URLs (http/https) reach this view via the "insert network video"
-  // flow — if they fail to play, the message should say so, not claim
-  // an upload failure. Anything else (cleared src after upload error,
-  // blob URLs, etc.) keeps the legacy upload-failure wording.
-  const isNetworkSrc = typeof src === 'string' && /^https?:\/\//i.test(src);
-  const errorMessageKey = isNetworkSrc
-    ? 'video.playback.failed'
-    : 'video.upload.failed';
   const containerRef = useRef(null);
 
   const {handleMouseDown, size, changeSize} = useHandleChangeVideoSize({
@@ -71,7 +64,7 @@ const VideoView: FC<NodeViewProps> = props => {
   });
 
   const handleClickVideo = () => {
-    if (isError) return;
+    if (!editor.isEditable || isError || loadFailed) return;
     const pos = getPos();
     editor.chain().setNodeSelection(pos).run();
   };
@@ -313,15 +306,18 @@ const VideoView: FC<NodeViewProps> = props => {
   //   };
   // }, [editor, getPos, node]);
 
-  const progress = useEditorState({
+  const {progress, preview} = useEditorState({
     editor,
     selector: ({editor}) => {
-      const pluginState = uploadPluginKey.getState(editor.state);
-      const map = pluginState?.progressMap;
-      if (!map || isEmpty(map)) return undefined;
-      return uploadKey ? (map[uploadKey] ?? 0) : (map[id] ?? 0);
+      const local = uploadPluginKey.getState(editor.state);
+      return {
+        progress: local?.progressMap[uploadKey || id],
+        preview: local?.previewMap[uploadKey],
+      };
     },
   });
+  const src = remoteSrc || preview;
+  const loadFailed = !!src && src === failedSrc;
 
   const getProgressCircleHTML = (value: number) => {
     const {leftRotateDeg, rightRotateDeg, rightAnimationCls} =
@@ -350,6 +346,9 @@ const VideoView: FC<NodeViewProps> = props => {
   const renderMedia = () => {
     // No src yet (e.g. network-video flow before URL submitted, or
     // upload error cleared the src). Show empty placeholder.
+    if (!src && uploadKey && progress === undefined) {
+      return <span>{IntlComponent.get('collab.media.uploading')}</span>;
+    }
     if (!src) {
       return (
         <div className="textory-video__placeholder textory-video__placeholder--empty" />
@@ -374,7 +373,7 @@ const VideoView: FC<NodeViewProps> = props => {
               if (!v) return;
               if (v.videoWidth && v.videoHeight) {
                 setVideoRatio(v.videoWidth / v.videoHeight);
-                if (!node.attrs.width) {
+                if (editor.isEditable && !node.attrs.width && v.clientWidth) {
                   updateAttributes({
                     width: v.clientWidth,
                     height: v.clientHeight,
@@ -382,7 +381,7 @@ const VideoView: FC<NodeViewProps> = props => {
                 }
               }
             }}
-            style={{visibility: 'hidden', position: 'absolute'}}
+            style={{width: size.width || '100%'}}
           />
         </>
       );
@@ -391,7 +390,7 @@ const VideoView: FC<NodeViewProps> = props => {
     // with hover toolbar.
     return (
       <Popover
-        disabled={!editor.isEditable}
+        disabled={!isEditable}
         ref={popoverRef}
         content={
           <VideoNodeToolbar
@@ -429,7 +428,7 @@ const VideoView: FC<NodeViewProps> = props => {
               setVideoRatio(v.videoWidth / v.videoHeight);
               // 首次加载时 width/height 还是 null，把渲染像素值回写
               // 进 attrs，让工具栏的宽度输入框拿到真实数值（对齐 image）。
-              if (!node.attrs.width) {
+              if (editor.isEditable && !node.attrs.width && v.clientWidth) {
                 updateAttributes({
                   width: v.clientWidth,
                   height: v.clientHeight,
@@ -437,16 +436,7 @@ const VideoView: FC<NodeViewProps> = props => {
               }
             }
           }}
-          onError={() => {
-            // Browser fires this on 404/CORS/unsupported-MIME/dead
-            // link. Flip the node into error state so VideoErrorView
-            // replaces the broken <video>. Guard against re-entry: once
-            // isError is true the element is unmounted so this won't
-            // loop, but a noisy src (e.g. retry attempts) could spam
-            // transactions without the check.
-            console.log('onError触发');
-            if (!isError) updateAttributes({isError: true});
-          }}
+          onError={() => setFailedSrc(src)}
           style={{
             width: size.width || '100%',
             height: size.height || 'auto',
@@ -458,7 +448,7 @@ const VideoView: FC<NodeViewProps> = props => {
 
   return (
     <NodeViewWrapper
-      draggable="true"
+      draggable={isEditable}
       ref={containerRef}
       className={cx(
         `textory-video-${textAlign}`,
@@ -471,12 +461,13 @@ const VideoView: FC<NodeViewProps> = props => {
       <span
         className={cx(
           'textory-video',
-          !isError && 'selectable',
+          isEditable && !isError && !loadFailed && 'selectable',
         )}
         data-id={id}
       >
-        {isError ? (
-          <VideoErrorView onRemove={handleRemove} messageKey={errorMessageKey} />
+         {isError || loadFailed ? (
+          <VideoErrorView onRemove={isEditable ? handleRemove : undefined}
+            messageKey={loadFailed ? 'video.playback.failed' : 'video.upload.failed'} />
         ) : (
           <>
             {renderMedia()}

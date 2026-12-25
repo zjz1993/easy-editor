@@ -71,6 +71,12 @@ description: 各扩展包的 props 与配置项
 > [!NOTE]
 > 网络视频不会自动把观看页 URL 转换为可播放地址，请直接粘贴平台支持直接播放的 URL。
 
+## Word 导入和媒体权限
+
+`importWORD` 支持 `ImportWORDOptions.mode`。默认 `'replace'` 替换全文，`'insert'` 在当前选区插入。编辑器检测到 `collaboration` 扩展后自动使用插入模式。
+
+图片、附件和视频扩展均支持 `lockWhenReadonly`，默认 true。协同模式自动设为 false，避免初始化只读时永久禁用节点选择和行内图片拖动。操作控件仍随实际编辑权限切换。
+
 ## @textory/extension-upload
 
 image、file、video 共享的上传基建包：

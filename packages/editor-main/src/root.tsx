@@ -5,7 +5,7 @@ import cx from 'classnames';
 import {forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState} from 'react';
 import type {JSONContent} from '@tiptap/core';
 import {useEditorProps} from './hooks/useEditorProps.ts';
-import {EditorProvider, type TTextoryEditorProps} from '@textory/context';
+import {EditorProvider, useIsEditable, type TTextoryEditorProps} from '@textory/context';
 import {useTiptapWithSync} from './hooks/useTiptapWithSync.ts';
 import {useOnChangePipeline, useFlushOnChangeOnBlur} from './hooks/useOnChangePipeline.ts';
 import {useSearchReplaceUI} from './hooks/useSearchReplaceUI.ts';
@@ -35,7 +35,7 @@ export interface EditorRef {
    */
   export: (options?: ExportOptions) => Promise<void>;
   /**
-   * Import a .docx file, replacing the entire document.
+   * Import a .docx file, inserting at the selection in collaborative sessions.
    *
    * Dynamically loads `@textory/extension-import-word` (and mammoth) on first
    * call, so the main bundle stays small when the feature is unused.
@@ -86,7 +86,9 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
     isSearchReplaceEnabled,
   } = useEditorExtensions(props, mergedProps);
 
+  const isCollaborative = extensions.some(ext => ext.name === 'collaboration');
   const editor = useTiptapWithSync({
+    syncContent: !isCollaborative,
     editorProps: {
       imgUploader,
       fileUploader,
@@ -100,6 +102,8 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
     onUpdate: handleEditorUpdate,
   });
 
+  const isEditable = useIsEditable(editor);
+
   // onChange 防抖兜底（须在 useTiptapWithSync 之后：依赖 editor 实例）
   useFlushOnChangeOnBlur(editor, flushOnChange);
 
@@ -111,9 +115,10 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
     return importWORD({
       file,
       editor,
+      mode: isCollaborative ? 'insert' : 'replace',
       imageUploadHandler: mergedProps.imageProps?.onImageUpload,
     });
-  }, [editor, mergedProps.imageProps]);
+  }, [editor, mergedProps.imageProps, isCollaborative]);
 
   useImperativeHandle(ref, () => ({
     getData: () => {
@@ -165,9 +170,9 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
       <div
         className={cx('textory', className)}
         style={style}
-        onKeyDown={isSearchReplaceEnabled && editor.isEditable ? handleSearchHotkey : undefined}
+        onKeyDown={isSearchReplaceEnabled && isEditable ? handleSearchHotkey : undefined}
       >
-        {editor.isEditable && (
+        {isEditable && (
           <EditorToolbar
             editor={editor}
             imageProps={mergedProps.imageProps}
@@ -181,6 +186,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
         {get(mergedProps,'titleProps.showTitle') && (
           <DocTitle
             {...mergedProps.titleProps}
+            disabled={mergedProps.titleProps?.canEditTitle === false}
             title={title}
             autoFocus={autoFocus}
             onChange={(val) => {
@@ -208,14 +214,14 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
           isOutlineEnabled={isOutlineEnabled}
         />
         <MessageContainer />
-        {editor.isEditable && <BubbleLayer editor={editor} />}
-        {editor.isEditable && <DragHandleLayer editor={editor} />}
-        {isTextBubbleEnabled && editor.isEditable && <TextBubbleLayer editor={editor} />}
+        {isEditable && <BubbleLayer editor={editor} />}
+        {isEditable && <DragHandleLayer editor={editor} />}
+        {isTextBubbleEnabled && isEditable && <TextBubbleLayer editor={editor} />}
         {<FilePreviewLayer editor={editor} />}
         {isCharacterCountEnabled && (
           <CharacterCountLayer editor={editor} maxCount={mergedProps.maxCount} />
         )}
-        {isSearchReplaceEnabled && editor.isEditable && (
+        {isSearchReplaceEnabled && isEditable && (
           <SearchLayer
             editor={editor}
             open={isSearchOpen}

@@ -1,0 +1,723 @@
+/*
+ * spec 第三轮复核用的编辑器实验（F33–F38 的证据），不属于实现代码，不进 `pnpm test`。
+ *
+ * 复跑方法（在仓库根目录，需要 Node 20+）：
+ *   cp .ai/specs/2026-12-10-collaboration/experiments/editor-experiments.test.tsx.txt \
+ *      packages/editor-main/src/zz-collab-experiments.test.tsx
+ *   node node_modules/vitest/vitest.mjs run packages/editor-main/src/zz-collab-experiments.test.tsx
+ *   rm packages/editor-main/src/zz-collab-experiments.test.tsx
+ *
+ * 为什么存成 .txt、还要复制出去再跑：
+ * - 根 vitest.config.ts 只收 packages 目录下各包 src 里的用例；常驻在那里的 .test.tsx 会被 `pnpm test` 跑进去。
+ * - `@tiptap/core` 等裸导入只有放在 packages/editor-main 下才能解析。
+ * - 下面几个协同相关的包按 pnpm store 里的目录名动态导入，目录名来自本次安装；
+ *   重新安装依赖后若路径失效，按 node_modules/.pnpm 里的实际目录名改一下即可。
+ */
+import {act, render} from '@testing-library/react';
+import {describe, it} from 'vitest';
+import {createNodeFromContent, Editor as TiptapEditor, Extension} from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import UniqueID from '@tiptap/extension-unique-id';
+import {Plugin, PluginKey} from '@tiptap/pm/state';
+import {Decoration, DecorationNone, DecorationSet} from '@tiptap/pm/view';
+import TextoryEditor from '@textory/editor';
+import {EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState} from '@tiptap/react';
+import {Node as TiptapNode} from '@tiptap/core';
+import {BLOCK_TYPES} from '@textory/editor-utils/constants';
+
+// vitest 从仓库根目录启动，pnpm store 的位置按当前工作目录推导
+const STORE = `${process.cwd()}/node_modules/.pnpm`;
+const Collaboration = (
+  await import(
+    `${STORE}/@tiptap+extension-collaboration@3.28.0_@tiptap+core@3.28.0_@tiptap+pm@3.28.0__@tiptap+pm@3.28_tlirjuxgonaty3l24bzqjupfxe/node_modules/@tiptap/extension-collaboration/dist/index.js`
+  )
+).default;
+const YT = await import(
+  `${STORE}/@tiptap+y-tiptap@3.0.9_prosemirror-model@1.25.11_prosemirror-state@1.4.4_prosemirror-view@1.4_dfzzlhu3z2icqgebkumehivdv4/node_modules/@tiptap/y-tiptap/dist/y-tiptap.js`
+);
+const Y = await import(`${STORE}/yjs@13.6.32/node_modules/yjs/dist/yjs.mjs`);
+const {Awareness, encodeAwarenessUpdate, applyAwarenessUpdate} = await import(
+  `${STORE}/y-protocols@1.0.7_yjs@13.6.32/node_modules/y-protocols/awareness.js`
+);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function makeEmitter() {
+  const map = new Map<string, Set<Function>>();
+  return {
+    on(e: string, f: Function) {
+      if (!map.has(e)) map.set(e, new Set());
+      map.get(e)!.add(f);
+    },
+    off(e: string, f: Function) {
+      map.get(e)?.delete(f);
+    },
+    emit(e: string, payload?: unknown) {
+      map.get(e)?.forEach((f) => f(payload));
+    },
+  };
+}
+
+const SEED_JSON = {
+  type: 'doc',
+  content: [
+    {type: 'heading', attrs: {level: 1}, content: [{type: 'text', text: '标题'}]},
+    {
+      type: 'paragraph',
+      content: [
+        {type: 'text', text: '第一段'},
+        {type: 'text', marks: [{type: 'bold'}], text: '加粗'},
+      ],
+    },
+    {type: 'paragraph', content: [{type: 'text', text: '第二段'}]},
+  ],
+};
+
+function withIds(json: any): any {
+  if (json.type === 'text') return json;
+  return {
+    ...json,
+    attrs: {...(json.attrs ?? {}), id: crypto.randomUUID()},
+    ...(json.content ? {content: json.content.map(withIds)} : {}),
+  };
+}
+
+/** 构造「已初始化」的完整 update：解析与转换都发生在临时文档上 */
+function buildSeedUpdate(schema: any, seedJson: any, title: string) {
+  const pmDoc = createNodeFromContent(seedJson, schema, {});
+  const temp = YT.prosemirrorToYDoc(pmDoc, 'default');
+  Y.transact(
+    temp,
+    () => {
+      temp.getMap('textory').set('initialized', true);
+      temp.getText('textory:title').insert(0, title);
+    },
+    'textory-collab-seed',
+  );
+  return Y.encodeStateAsUpdate(temp);
+}
+
+function makeCollabEditor(doc: any) {
+  const emitter = makeEmitter();
+  const provider = {
+    awareness: new Awareness(doc),
+    synced: false,
+    on: emitter.on,
+    off: emitter.off,
+  };
+  const editor = new TiptapEditor({
+    extensions: [
+      StarterKit.configure({undoRedo: false}),
+      UniqueID.configure({types: 'all'}),
+      Collaboration.configure({document: doc, field: 'default', provider}),
+    ],
+  });
+  const log: any[] = [];
+  editor.on('transaction', ({transaction, appendedTransactions}) => {
+    const all = [transaction, ...appendedTransactions];
+    log.push(
+      all.map((tr: any) => ({
+        docChanged: tr.docChanged,
+        ySync: !!tr.getMeta('y-sync'),
+        ySyncDollar: !!tr.getMeta('y-sync$'),
+        uniqueId: !!tr.getMeta('__uniqueIDTransaction'),
+        addToHistory: tr.getMeta('addToHistory'),
+      })),
+    );
+  });
+  return {editor, provider, emitter, log};
+}
+
+const idsOf = (json: any): any[] => {
+  const out: any[] = [];
+  const walk = (n: any) => {
+    if (n.type === 'text') return;
+    out.push(n.type + ':' + (n.attrs?.id == null ? 'null' : 'id'));
+    (n.content ?? []).forEach(walk);
+  };
+  walk(json);
+  return out;
+};
+
+function expSeed(assignIds: boolean) {
+  const doc = new Y.Doc();
+  const {editor, provider, emitter, log} = makeCollabEditor(doc);
+  const fragment = doc.getXmlFragment('default');
+  const out: any = {assignIds};
+
+  out.afterCreate = {fragmentLength: fragment.length, ids: idsOf(editor.getJSON())};
+  provider.synced = true;
+  emitter.emit('synced', {state: true}); // UniqueID 在这里跑 createIds
+  out.afterSynced = {
+    fragmentLength: fragment.length,
+    ids: idsOf(editor.getJSON()),
+    transactions: log.splice(0),
+  };
+
+  let updateEvents = 0;
+  doc.on('update', () => {
+    updateEvents += 1;
+  });
+  const update = buildSeedUpdate(editor.schema, assignIds ? withIds(SEED_JSON) : SEED_JSON, '种子标题');
+  Y.applyUpdate(doc, update, 'textory-collab-seed');
+
+  out.afterSeed = {
+    text: editor.getText(),
+    fragmentLength: fragment.length,
+    title: doc.getText('textory:title').toString(),
+    marker: doc.getMap('textory').get('initialized'),
+    updateEvents,
+    ids: idsOf(editor.getJSON()),
+    transactions: log.splice(0),
+    canUndo: editor.can().undo(),
+  };
+
+  for (let i = 1; i <= 3; i++) {
+    const ok = editor.commands.undo();
+    out[`undo${i}`] = {
+      returned: ok,
+      text: editor.getText(),
+      canUndo: editor.can().undo(),
+      transactions: log.splice(0),
+    };
+  }
+
+  // 对照：普通输入后的撤销
+  editor.commands.insertContent('本地输入');
+  out.afterType = {text: editor.getText(), canUndo: editor.can().undo()};
+  out.undoTyping = {returned: editor.commands.undo(), text: editor.getText(), canUndo: editor.can().undo()};
+
+  editor.destroy();
+  doc.destroy();
+  return out;
+}
+
+/** 远端内容没有 id 时，UniqueID 是否给远端事务补 id（插件键 y-sync 与 y-sync$ 不一致） */
+function expRemoteWithoutIds() {
+  const doc = new Y.Doc();
+  const {editor, provider, emitter, log} = makeCollabEditor(doc);
+  provider.synced = true;
+  emitter.emit('synced', {state: true});
+  log.splice(0);
+  const remote = new Y.Doc();
+  const remoteEditor = new TiptapEditor({
+    extensions: [
+      StarterKit.configure({undoRedo: false}),
+      Collaboration.configure({document: remote, field: 'default'}),
+    ],
+  });
+  remoteEditor.commands.insertContent('远端写的段落');
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote), 'remote');
+  const out = {
+    text: editor.getText(),
+    ids: idsOf(editor.getJSON()),
+    transactions: log.splice(0),
+  };
+  remoteEditor.destroy();
+  remote.destroy();
+  editor.destroy();
+  doc.destroy();
+  return out;
+}
+
+/** 已有内容的文档上应用种子 update 会怎样 */
+function expSeedOntoNonEmpty() {
+  const doc = new Y.Doc();
+  const {editor} = makeCollabEditor(doc);
+  const remote = new Y.Doc();
+  const remoteEditor = new TiptapEditor({
+    extensions: [
+      StarterKit.configure({undoRedo: false}),
+      Collaboration.configure({document: remote, field: 'default'}),
+    ],
+  });
+  remoteEditor.commands.insertContent('旧文档已有的段落');
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(remote), 'remote');
+  const before = editor.getText();
+  Y.applyUpdate(doc, buildSeedUpdate(editor.schema, withIds(SEED_JSON), '种子标题'), 'textory-collab-seed');
+  const afterApplyUpdate = editor.getText();
+  // 另一种写法：直接对非空 fragment 调 prosemirrorToYXmlFragment
+  const doc2 = new Y.Doc();
+  const editor2 = new TiptapEditor({
+    extensions: [
+      StarterKit.configure({undoRedo: false}),
+      Collaboration.configure({document: doc2, field: 'default'}),
+    ],
+  });
+  editor2.commands.insertContent('旧文档已有的段落');
+  let directError: string | null = null;
+  try {
+    YT.prosemirrorToYXmlFragment(createNodeFromContent(SEED_JSON, editor2.schema, {}), doc2.getXmlFragment('default'));
+  } catch (e: any) {
+    directError = String(e?.message ?? e);
+  }
+  const out = {
+    before,
+    afterApplyUpdate,
+    afterDirect: editor2.getText(),
+    directError,
+  };
+  remoteEditor.destroy();
+  remote.destroy();
+  editor.destroy();
+  doc.destroy();
+  editor2.destroy();
+  doc2.destroy();
+  return out;
+}
+
+/**
+ * 真实时序下首次同步后的空文档：UniqueID 的 createIds 会往共享文档里写一个带 id 的空段落。
+ * 之后按「空白文档」判定播种：同一个事务里删掉空段落并应用种子 update。
+ */
+function expSeedOntoAutoEmptyParagraph() {
+  const doc = new Y.Doc();
+  const {editor, provider, emitter, log} = makeCollabEditor(doc);
+  const unique: any = editor.extensionManager.extensions.find((e: any) => e.name === 'uniqueID');
+  // 无头编辑器不会自动 mount，这里手动触发 UniqueID 的 onCreate（真实环境里它在 mount 后异步执行）
+  unique.config.onCreate.call({
+    name: unique.name,
+    options: unique.options,
+    storage: editor.extensionStorage[unique.name],
+    editor,
+    type: null,
+  });
+  const fragment = doc.getXmlFragment('default');
+  const out: any = {};
+  provider.synced = true;
+  emitter.emit('synced', {state: true});
+  out.afterSynced = {fragmentLength: fragment.length, ids: idsOf(editor.getJSON()), transactions: log.splice(0)};
+
+  const isBlank = () => {
+    for (const child of fragment.toArray()) {
+      const el = child as any;
+      const attrs = el.attributes ? Object.fromEntries(el.attributes.entries()) : {};
+      const onlyId = Object.keys(attrs).every((k) => k === 'id');
+      if (!(el.nodeName === 'paragraph' && el.length === 0 && onlyId)) return false;
+    }
+    return doc.getText('textory:title').length === 0;
+  };
+  out.isBlank = isBlank();
+  let updateEvents = 0;
+  doc.on('update', () => {
+    updateEvents += 1;
+  });
+  const update = buildSeedUpdate(editor.schema, withIds(SEED_JSON), '种子标题');
+  Y.transact(
+    doc,
+    () => {
+      for (let i = fragment.length - 1; i >= 0; i--) fragment.delete(i, 1);
+      Y.applyUpdate(doc, update);
+    },
+    'textory-collab-seed',
+  );
+  out.afterSeed = {
+    text: editor.getText(),
+    fragmentLength: fragment.length,
+    updateEvents,
+    marker: doc.getMap('textory').get('initialized'),
+    ids: idsOf(editor.getJSON()),
+    canUndo: editor.can().undo(),
+    transactions: log.splice(0),
+  };
+  editor.destroy();
+  doc.destroy();
+  return out;
+}
+
+function expGateCore() {
+  const gate = {canEdit: false};
+  const editor = new TiptapEditor({
+    extensions: [
+      StarterKit,
+      Extension.create({
+        name: 'gate',
+        addProseMirrorPlugins() {
+          return [new Plugin({key: new PluginKey('gate'), props: {editable: () => gate.canEdit}})];
+        },
+      }),
+    ],
+  });
+  const read = (tag: string) => ({
+    tag,
+    viewEditable: editor.view.editable,
+    isEditable: editor.isEditable,
+    domContentEditable: editor.view.dom.getAttribute('contenteditable'),
+  });
+  const out = [read('创建时 canEdit=false')];
+  gate.canEdit = true;
+  out.push(read('只改外部变量为 true'));
+  editor.view.dispatch(editor.state.tr);
+  out.push(read('派发空事务后'));
+  gate.canEdit = false;
+  out.push(read('只改外部变量为 false'));
+  editor.view.updateState(editor.view.state);
+  out.push(read('view.updateState(view.state) 后'));
+  editor.destroy();
+  return out;
+}
+
+function expGateReact() {
+  let editor: any = null;
+  const onReady = (e: any) => {
+    editor = e;
+  };
+  const utils = render(<TextoryEditor editable={false} onEditorReady={onReady} />);
+  const read = (tag: string) => ({
+    tag,
+    isEditable: editor?.isEditable,
+    domContentEditable: editor?.view?.dom?.getAttribute('contenteditable'),
+    toolbarInDom: utils.container.querySelectorAll('.textory-toolbar').length,
+  });
+  const out = [read('首次渲染 editable=false')];
+  utils.rerender(<TextoryEditor editable onEditorReady={onReady} />);
+  out.push(read('rerender 为 editable=true（effect 已执行）'));
+  utils.rerender(<TextoryEditor editable={false} onEditorReady={onReady} />);
+  out.push(read('rerender 为 editable=false（effect 已执行）'));
+  utils.unmount();
+  return out;
+}
+
+/** 真实 <Editor> + 附件节点：运行时切换 editable 后，NodeView 里的控件是否跟着变 */
+function expNodeViewReact() {
+  let editor: any = null;
+  const onReady = (e: any) => {
+    editor = e;
+  };
+  const content = {
+    type: 'doc',
+    content: [
+      {
+        type: 'file',
+        attrs: {id: 'f1', src: 'https://example.com/a.pdf', name: 'a.pdf', size: 120000, ext: 'pdf', uploadKey: 'k1', isError: false},
+      },
+    ],
+  };
+  const utils = render(<TextoryEditor content={content as any} editable onEditorReady={onReady} />);
+  const count = (tag: string) => ({
+    tag,
+    isEditable: editor?.isEditable,
+    toolbar: utils.container.querySelectorAll('.textory-toolbar').length,
+    fileRemove: utils.container.querySelectorAll('.textory-file-card__remove').length,
+    fileDownload: utils.container.querySelectorAll('.textory-file-card__download').length,
+  });
+  const out = [count('editable=true 首次渲染')];
+  utils.rerender(<TextoryEditor content={content as any} editable={false} onEditorReady={onReady} />);
+  out.push(count('rerender editable=false（effect 已执行）'));
+  utils.rerender(<TextoryEditor content={content as any} editable onEditorReady={onReady} />);
+  out.push(count('rerender editable=true（effect 已执行）'));
+  utils.unmount();
+  return out;
+}
+
+/**
+ * 真实 <Editor> + 附件节点：权限在「编辑器外部」变化后，派发空事务时
+ * 带不带「随权限变化的装饰」，NodeView 里的控件是否刷新。
+ * 这里用 editor.setEditable(false) 模拟插件层的可编辑性翻转（同样不经过 props）。
+ */
+async function expNodeViewGate(mode: "none" | "wholeDoc" | "perBlock") {
+  let editor: any = null;
+  const onReady = (e: any) => {
+    editor = e;
+  };
+  const fileAttrs = {id: "f1", src: "https://example.com/a.pdf", name: "a.pdf", size: 120000, ext: "pdf", uploadKey: "k1", isError: false};
+  const content = {
+    type: "doc",
+    content: [
+      {type: "file", attrs: fileAttrs},
+      {type: "paragraph", content: [{type: "text", text: "段落"}]},
+    ],
+  };
+  const utils = render(<TextoryEditor content={content as any} editable onEditorReady={onReady} />);
+  const settle = async () => {
+    await act(async () => {
+      await sleep(30);
+    });
+  };
+  const count = (tag: string) => ({
+    tag,
+    isEditable: editor.isEditable,
+    dom: editor.view.dom.getAttribute("contenteditable"),
+    toolbar: utils.container.querySelectorAll(".textory-toolbar").length,
+    readonlyClass: utils.container.querySelectorAll(".textory-collab-readonly").length,
+    fileRemove: utils.container.querySelectorAll(".textory-file-card__remove").length,
+    fileDownload: utils.container.querySelectorAll(".textory-file-card__download").length,
+  });
+  if (mode !== "none") {
+    editor.registerPlugin(
+      new Plugin({
+        key: new PluginKey("expGateDeco"),
+        props: {
+          decorations: (state: any) => {
+            if (editor.isEditable) return DecorationNone;
+            if (mode === "wholeDoc") {
+              return DecorationSet.create(state.doc, [
+                Decoration.node(0, state.doc.content.size, {class: "textory-collab-readonly"}),
+              ]);
+            }
+            const decos: any[] = [];
+            state.doc.forEach((child: any, offset: number) => {
+              decos.push(Decoration.node(offset, offset + child.nodeSize, {class: "textory-collab-readonly"}));
+            });
+            return DecorationSet.create(state.doc, decos);
+          },
+        },
+      }),
+    );
+  }
+  await settle();
+  const out: any = {mode, steps: [count("可编辑")], docJsonUnchanged: true};
+  const jsonBefore = JSON.stringify(editor.getJSON());
+  await act(async () => {
+    editor.setEditable(false);
+    editor.view.dispatch(editor.state.tr);
+    await sleep(30);
+  });
+  out.steps.push(count("setEditable(false) + 空事务"));
+  await act(async () => {
+    editor.setEditable(true);
+    editor.view.dispatch(editor.state.tr);
+    await sleep(30);
+  });
+  out.steps.push(count("setEditable(true) + 空事务"));
+  out.docJsonUnchanged = JSON.stringify(editor.getJSON()) === jsonBefore;
+  utils.unmount();
+  return out;
+}
+
+
+
+/** F：selectable / draggable 是否在 schema 构建时冻结 */
+function expSelectableFrozen() {
+  const run = (initiallyEditable: boolean) => {
+    let editor: any = null;
+    const onReady = (e: any) => { editor = e; };
+    const props = {content: "<p>文字</p>" as any, onEditorReady: onReady};
+    const utils = render(<TextoryEditor {...props} editable={initiallyEditable} />);
+    const read = (tag: string) => ({
+      tag,
+      isEditable: editor.isEditable,
+      fileSelectable: editor.schema.nodes.file.spec.selectable,
+      imageSelectable: editor.schema.nodes[BLOCK_TYPES.IMG]?.spec.selectable,
+      imageDraggable: editor.schema.nodes[BLOCK_TYPES.IMG]?.spec.draggable,
+    });
+    const out = [read("首次渲染 editable=" + initiallyEditable)];
+    utils.rerender(<TextoryEditor {...props} editable={!initiallyEditable} />);
+    out.push(read("rerender editable=" + !initiallyEditable));
+    utils.unmount();
+    return out;
+  };
+  return [run(true), run(false)];
+}
+
+/** G：React NodeView 用 useEditorState 订阅 editor.isEditable，空事务后是否重渲染（经 React EditorContent 挂载） */
+function ProbeView(props: any) {
+  const {editor} = props;
+  const isEditable = useEditorState({editor, selector: (ctx: any) => ctx.editor.isEditable});
+  return <NodeViewWrapper as="div" className="exp-probe">{isEditable ? "E" : "R"}</NodeViewWrapper>;
+}
+const ProbeNode = TiptapNode.create({
+  name: "expProbe",
+  group: "block",
+  atom: true,
+  parseHTML: () => [{tag: "div[data-exp-probe]"}],
+  renderHTML: () => ["div", {"data-exp-probe": ""}, "x"],
+  addNodeView() { return ReactNodeViewRenderer(ProbeView); },
+});
+function ProbeHarness(props: {gate: {canEdit: boolean}; onEditor: (e: any) => void}) {
+  const {gate, onEditor} = props;
+  const editor = useEditor({
+    immediatelyRender: true,
+    shouldRerenderOnTransaction: false,
+    extensions: [
+      StarterKit.configure({undoRedo: false}),
+      ProbeNode,
+      Extension.create({name: "gate", addProseMirrorPlugins() { return [new Plugin({key: new PluginKey("gate"), props: {editable: () => gate.canEdit}})]; }}),
+    ],
+    content: "<p>a</p><div data-exp-probe></div>",
+  });
+  onEditor(editor);
+  return <EditorContent editor={editor} />;
+}
+async function expSubscribedNodeView() {
+  const gate = {canEdit: true};
+  let editor: any = null;
+  const utils = render(<ProbeHarness gate={gate} onEditorReady={undefined as any} onEditor={(e: any) => { editor = e; }} />);
+  const text = () => utils.container.querySelector(".exp-probe")?.textContent ?? "(未渲染)";
+  const out: any = {steps: []};
+  const settle = async () => { await act(async () => { await sleep(40); }); };
+  await settle();
+  out.steps.push({tag: "创建（canEdit=true）", probe: text(), isEditable: editor.isEditable});
+  gate.canEdit = false;
+  await act(async () => { editor.setEditable(false); await sleep(40); }); // 只发 update 事件，不派发事务
+  out.steps.push({tag: "setEditable(false) 后（无事务）", probe: text(), isEditable: editor.isEditable});
+  await act(async () => { editor.view.dispatch(editor.state.tr); await sleep(40); });
+  out.steps.push({tag: "再派发空事务后", probe: text(), isEditable: editor.isEditable});
+  // 注意：上一步的 setEditable(false) 同时把 Tiptap 的 options.editable 也改成了 false，
+  // 所以这一步只恢复 gate 并派发空事务后，isEditable 仍是 false、探针仍是 "R"。
+  // 本实验的有效结论只取前三步：只调 setEditable 不重渲染，派发空事务后才重渲染。
+  gate.canEdit = true;
+  await act(async () => { editor.view.dispatch(editor.state.tr); await sleep(40); });
+  out.steps.push({tag: "恢复 + 空事务后", probe: text(), isEditable: editor.isEditable});
+  utils.unmount();
+  return out;
+}
+
+async function expCaret() {
+  const makePeer = (name: string) => {
+    const doc = new Y.Doc();
+    const awareness = new Awareness(doc);
+    const gate = {canEdit: true};
+    const gated = {
+      getStates: () => awareness.getStates(),
+      getLocalState: () => awareness.getLocalState(),
+      setLocalStateField: (field: string, value: unknown) => {
+        if (field === 'cursor' && value != null && !gate.canEdit) return; // 只读：不发布
+        awareness.setLocalStateField(field, value);
+      },
+      setLocalState: (s: unknown) => awareness.setLocalState(s as any),
+      on: (e: string, f: Function) => awareness.on(e, f),
+      off: (e: string, f: Function) => awareness.off(e, f),
+    };
+    const editor = new TiptapEditor({
+      extensions: [
+        StarterKit.configure({undoRedo: false}),
+        Collaboration.configure({document: doc, field: 'default'}),
+        Extension.create({
+          name: 'peerCaret',
+          addProseMirrorPlugins() {
+            return [
+              YT.yCursorPlugin(gated, {
+                awarenessStateFilter: (me: number, them: number) => me !== them && gate.canEdit,
+                cursorBuilder: (user: any) => {
+                  const el = document.createElement('span');
+                  el.className = 'exp-caret';
+                  el.textContent = user.name;
+                  return el;
+                },
+                selectionBuilder: () => ({class: 'exp-selection'}),
+              }),
+            ];
+          },
+        }),
+      ],
+    });
+    document.body.appendChild(editor.view.dom);
+    awareness.setLocalStateField('user', {name});
+    return {name, doc, awareness, gate, editor};
+  };
+
+  const A = makePeer('甲');
+  const B = makePeer('乙');
+  A.editor.commands.insertContent('hello world');
+  const syncDocs = (from: any, to: any) => Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc), 'remote');
+  const syncAwareness = (from: any, to: any) =>
+    applyAwarenessUpdate(
+      to.awareness,
+      encodeAwarenessUpdate(from.awareness, [...from.awareness.getStates().keys()]),
+      'remote',
+    );
+  syncDocs(A, B);
+  syncDocs(B, A);
+
+  const decos = (p: any) => YT.yCursorPluginKey.getState(p.editor.state)?.find().length;
+  const focusPeer = (p: any, pos: number) => {
+    p.editor.view.focus();
+    p.editor.commands.setTextSelection(pos);
+    p.editor.view.dom.dispatchEvent(new window.FocusEvent('focusin', {bubbles: true}));
+    p.editor.view.dispatch(p.editor.state.tr);
+  };
+  const out: any = {};
+
+  focusPeer(B, 3);
+  out.bPublishedCursor = B.awareness.getLocalState()?.cursor != null;
+  syncDocs(B, A);
+  syncAwareness(B, A);
+  syncAwareness(A, B);
+  await sleep(20);
+  out.aEditableSeesB = decos(A);
+
+  A.gate.canEdit = false;
+  out.aReadonlyBeforeRefresh = decos(A);
+  YT.setMeta(A.editor.view, YT.yCursorPluginKey, {awarenessUpdated: true});
+  await sleep(20);
+  out.aReadonlyAfterRefresh = decos(A);
+
+  A.gate.canEdit = true;
+  await sleep(20);
+  out.aEditableAgainWithoutRefresh = decos(A);
+  YT.setMeta(A.editor.view, YT.yCursorPluginKey, {awarenessUpdated: true});
+  await sleep(20);
+  out.aEditableAgainAfterRefresh = decos(A);
+
+  // 发布方向
+  A.gate.canEdit = false;
+  focusPeer(A, 6);
+  out.aReadonlyPublishedCursor = A.awareness.getLocalState()?.cursor ?? null;
+  A.gate.canEdit = true;
+  focusPeer(A, 6);
+  out.aEditablePublishedCursor = A.awareness.getLocalState()?.cursor != null;
+  A.gate.canEdit = false;
+  A.awareness.setLocalStateField('cursor', null); // 撤权时由 store 主动清掉
+  out.aAfterRevokeCursor = A.awareness.getLocalState()?.cursor ?? null;
+
+  out.membersOnA = [...A.awareness.getStates().values()].map((s: any) => s?.user?.name);
+  out.membersOnB = [...B.awareness.getStates().values()].map((s: any) => s?.user?.name);
+  out.bSeesA_decos = (() => {
+    syncAwareness(A, B);
+    return '见下方异步值';
+  })();
+  await sleep(20);
+  out.bSeesA = decos(B);
+
+  A.editor.destroy();
+  B.editor.destroy();
+  A.doc.destroy();
+  B.doc.destroy();
+  return out;
+}
+
+describe('collab r3 experiments', () => {
+  it('run', async () => {
+    const report: any = {};
+    report.A1_seed_withoutIds = expSeed(false);
+    report.A2_seed_withIds = expSeed(true);
+    report.A3_remoteWithoutIds = expRemoteWithoutIds();
+    report.A4_seedOntoNonEmpty = expSeedOntoNonEmpty();
+    report.A5_seedOntoAutoEmptyParagraph = expSeedOntoAutoEmptyParagraph();
+    report.B1_gateCore = expGateCore();
+    try {
+      report.B2_gateReact = expGateReact();
+    } catch (e: any) {
+      report.B2_gateReact = {error: String(e?.stack ?? e).slice(0, 1500)};
+    }
+    try {
+      report.B3_nodeViewReact = expNodeViewReact();
+    } catch (e: any) {
+      report.B3_nodeViewReact = {error: String(e?.stack ?? e).slice(0, 1200)};
+    }
+    try {
+      report.D1 = await expNodeViewGate("none");
+      report.D2 = await expNodeViewGate("wholeDoc");
+      report.D3 = await expNodeViewGate("perBlock");
+    } catch (e: any) {
+      report.D_nodeViewGate = {error: String(e?.stack ?? e).slice(0, 1200)};
+    }
+    try {
+      report.F_selectableFrozen = expSelectableFrozen();
+    } catch (e: any) {
+      report.F_selectableFrozen = {error: String(e?.stack ?? e).slice(0, 1000)};
+    }
+    try {
+      report.G_subscribedNodeView = await expSubscribedNodeView();
+    } catch (e: any) {
+      report.G_subscribedNodeView = {error: String(e?.stack ?? e).slice(0, 1000)};
+    }
+    try {
+      report.C_caret = await expCaret();
+    } catch (e: any) {
+      report.C_caret = {error: String(e?.stack ?? e).slice(0, 1500)};
+    }
+    console.log('@@REPORT@@\n' + JSON.stringify(report, null, 1));
+  }, 120000);
+});

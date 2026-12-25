@@ -2,8 +2,7 @@ import {Dropdown, Iconfont, IntlComponent, Upload} from '@textory/editor-common'
 import {type FC, useContext, useState} from 'react';
 import {useEditorState} from '@tiptap/react';
 import cx from 'classnames';
-import {v4 as uuid} from 'uuid';
-import type {RcFile} from '@textory/context';
+import {mediaUpload} from '../../utils/mediaUpload';
 import {
   BLOCK_TYPES,
   isInListSelection,
@@ -18,22 +17,7 @@ import TextoryMenu, {type TextoryMenuItem} from '../Menu';
 import InsertTablePanel from '../TableButton/insertTablePanel';
 import UploadNetworkImageModal from '../ImageButton/UploadNetworkImageModal';
 import UploadNetworkVideoModal from '../VideoButton/UploadNetworkVideoModal';
-import {removeUploadProgress, updateUploadProgress} from '@textory/extension-upload';
-import {
-  removeUploadProgress as removeImageProgress,
-  updateUploadProgress as updateImageProgress
-} from '@textory/extension-image';
 import {makeCustomRequest} from '../../utils/makeCustomRequest.ts';
-
-function getImageSizeFromFile(file: File) {
-  return new Promise<{ width: number; height: number }>(resolve => {
-    const img = new window.Image();
-    img.onload = () => {
-      resolve({width: img.naturalWidth, height: img.naturalHeight});
-    };
-    img.src = URL.createObjectURL(file);
-  });
-}
 
 /**
  * 「插入」分组下拉按钮。
@@ -85,43 +69,7 @@ const InsertGroupButton: FC<TToolbarWrapperProps> = props => {
     acceptErrMsg: '支持文件格式：jpg、jpeg、png、gif格式',
     multiple: true,
     beforeUpload: imageProps.onImageBeforeUpload,
-    onError: (_: Error, __a: Record<string, unknown>, file: RcFile) => {
-      const uploadKey = (file as any).__imageUploadKey;
-      if (!uploadKey) return;
-      editor.commands.updateImageByUploadKey(uploadKey, {src: undefined, isError: true});
-      removeImageProgress(editor, uploadKey);
-    },
-    onProgress: (event: { percent: number }, file: RcFile) => {
-      const uploadKey = (file as any).__imageUploadKey;
-      if (!uploadKey) return;
-      updateImageProgress(editor, uploadKey, event.percent);
-    },
-    onStart: async (file: RcFile) => {
-      const uploadKey = uuid();
-      (file as any).__imageUploadKey = uploadKey;
-      imageProps.onImageStartUpload?.();
-      const {width: naturalWidth, height: naturalHeight} = await getImageSizeFromFile(file);
-      const editorWidth = editor.view.dom.clientWidth;
-      const scale = naturalWidth > editorWidth ? editorWidth / naturalWidth : 1;
-      editor
-        .chain()
-        .focus()
-        .setImage({
-          uploadKey,
-          src: URL.createObjectURL(file),
-          width: naturalWidth * scale,
-          height: naturalHeight * scale,
-        })
-        .run();
-      updateImageProgress(editor, uploadKey, 0);
-    },
-    onSuccess: (res: { data: string }, file: RcFile) => {
-      const uploadKey = (file as any).__imageUploadKey;
-      if (!uploadKey) return;
-      editor.commands.updateImageByUploadKey(uploadKey, {src: res.data});
-      removeImageProgress(editor, uploadKey);
-      imageProps.onImageEndUpload?.();
-    },
+    ...mediaUpload(editor, 'image', imageProps.onImageStartUpload, imageProps.onImageEndUpload),
     maxFileSize: imageProps.maxFileSize,
     customRequest: makeCustomRequest(imageProps.onImageUpload),
   };
@@ -135,40 +83,7 @@ const InsertGroupButton: FC<TToolbarWrapperProps> = props => {
       acceptErrMsg: '支持的视频格式：mp4、webm、mov、m4v',
       multiple: true,
       beforeUpload: videoProps.onVideoBeforeUpload,
-      onError: (_: Error, __a: Record<string, unknown>, file: RcFile) => {
-        const uploadKey = (file as any).__videoUploadKey;
-        if (!uploadKey) return;
-        editor.commands.updateVideoByUploadKey(uploadKey, {src: undefined, isError: true});
-        removeUploadProgress(editor, uploadKey);
-      },
-      onProgress: (event: { percent: number }, file: RcFile) => {
-        const uploadKey = (file as any).__videoUploadKey;
-        if (!uploadKey) return;
-        updateUploadProgress(editor, uploadKey, event.percent);
-      },
-      onStart: (file: RcFile) => {
-        const uploadKey = uuid();
-        (file as any).__videoUploadKey = uploadKey;
-        videoProps.onVideoStartUpload?.();
-        editor
-          .chain()
-          .focus()
-          .setVideo({
-            uploadKey,
-            src: URL.createObjectURL(file),
-            name: file.name,
-            size: file.size,
-          })
-          .run();
-        updateUploadProgress(editor, uploadKey, 0);
-      },
-      onSuccess: (res: { data: string }, file: RcFile) => {
-        const uploadKey = (file as any).__videoUploadKey;
-        if (!uploadKey) return;
-        editor.commands.updateVideoByUploadKey(uploadKey, {src: res.data});
-        removeUploadProgress(editor, uploadKey);
-        videoProps.onVideoEndUpload?.();
-      },
+      ...mediaUpload(editor, 'video', videoProps.onVideoStartUpload, videoProps.onVideoEndUpload),
       maxFileSize: videoProps.maxFileSize,
       customRequest: makeCustomRequest(videoProps.onVideoUpload),
     }
@@ -183,36 +98,7 @@ const InsertGroupButton: FC<TToolbarWrapperProps> = props => {
       acceptErrMsg: IntlComponent.get('file.upload.unsupported.format'),
       multiple: true,
       beforeUpload: fileProps.onFileBeforeUpload,
-      onError: (_: Error, __a: Record<string, unknown>, file: RcFile) => {
-        const uploadKey = (file as any).__fileUploadKey;
-        if (!uploadKey) return;
-        editor.commands.updateFileByUploadKey(uploadKey, {isError: true});
-        removeUploadProgress(editor, uploadKey);
-      },
-      onProgress: (event: { percent: number }, file: RcFile) => {
-        const uploadKey = (file as any).__fileUploadKey;
-        if (!uploadKey) return;
-        updateUploadProgress(editor, uploadKey, event.percent);
-      },
-      onStart: (file: RcFile) => {
-        const uploadKey = uuid();
-        (file as any).__fileUploadKey = uploadKey;
-        fileProps.onFileStartUpload?.();
-        const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-        editor
-          .chain()
-          .focus()
-          .setFile({uploadKey, name: file.name, size: file.size, ext, src: ''})
-          .run();
-        updateUploadProgress(editor, uploadKey, 0);
-      },
-      onSuccess: (res: { data: string }, file: RcFile) => {
-        const uploadKey = (file as any).__fileUploadKey;
-        if (!uploadKey) return;
-        editor.commands.updateFileByUploadKey(uploadKey, {src: res.data});
-        removeUploadProgress(editor, uploadKey);
-        fileProps.onFileEndUpload?.();
-      },
+      ...mediaUpload(editor, 'file', fileProps.onFileStartUpload, fileProps.onFileEndUpload),
       maxFileSize: fileProps.maxFileSize,
       customRequest: makeCustomRequest(fileProps.onFileUpload),
     }

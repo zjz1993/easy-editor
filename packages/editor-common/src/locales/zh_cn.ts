@@ -102,6 +102,8 @@ export default {
   'image.preview.rotate.right': '向右旋转',
 
   // ===== 通用上传组件 =====
+  'collab.media.uploading': '上传中…',
+  'image.load.failed': '图片加载失败',
   'upload.button.text': '点击上传',
   'upload.error.invalid.format': '上传附件格式不符合',
   'upload.error.exceed.limit': '超出文件数量限制',

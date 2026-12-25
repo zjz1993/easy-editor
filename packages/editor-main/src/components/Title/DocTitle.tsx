@@ -10,6 +10,7 @@ type TDocTitleProps = {
   renderStatus?: () => ReactElement;
   title?: string;
   maxLength?: number;
+  onTitleInput?: (title: string, displayedBefore: string) => void;
   onChange?: (title: string | undefined) => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -23,6 +24,7 @@ const DocTitle: FC<TDocTitleProps> = ({
   title,
   maxLength,
   onChange,
+  onTitleInput,
   onFocus,
   onBlur,
   placeholder = IntlComponent.get('doc.title.placeholder') || '输入文档的标题',
@@ -44,7 +46,10 @@ const DocTitle: FC<TDocTitleProps> = ({
           disabled={disabled}
           value={title}
           maxLength={maxLength}
-          onChange={onChange}
+          onChange={(value, before) => {
+            onTitleInput?.(value, before);
+            onChange?.(value);
+          }}
           onFocus={onFocus}
           onBlur={onBlur}
           autoFocus={autoFocus}

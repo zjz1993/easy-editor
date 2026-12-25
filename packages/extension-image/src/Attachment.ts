@@ -13,7 +13,7 @@ import {BLOCK_TYPES} from '@textory/editor-utils';
  * `@textory/extension-upload`'s `UploadExtension`, which must be registered
  * once at the editor root for image (and file) uploads to work.
  */
-const AttachmentExtension = Extension.create<Partial<IImageProps>>({
+const AttachmentExtension = Extension.create<Partial<IImageProps> & {lockWhenReadonly?: boolean}>({
   name: 'attachment',
   // Handle inline image files before the generic, toolbar-based file dispatcher.
   priority: 110,
@@ -27,7 +27,7 @@ const AttachmentExtension = Extension.create<Partial<IImageProps>>({
     })];
   },
   addExtensions() {
-    return [ImageNode];
+    return [ImageNode.configure({lockWhenReadonly: this.options.lockWhenReadonly ?? true})];
   },
   addCommands() {
     return {

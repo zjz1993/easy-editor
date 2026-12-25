@@ -1,7 +1,7 @@
 import {Iconfont, IntlComponent} from '@textory/editor-common';
 
 type VideoErrorViewProps = {
-  onRemove: () => void;
+  onRemove?: () => void;
   /**
    * Locale key for the error message. Defaults to the upload-failure
    * message so existing callers (upload error path) keep their behavior.
@@ -17,11 +17,11 @@ const VideoErrorView = ({onRemove, messageKey = 'video.upload.failed'}: VideoErr
         <Iconfont type="video" style={{marginRight: 5}} />
         <span>{IntlComponent.get(messageKey)}</span>
       </div>
-      <Iconfont
+      {onRemove && <Iconfont
         type="close"
         className="close-icon"
         onClick={onRemove}
-      />
+      />}
     </div>
   );
 };

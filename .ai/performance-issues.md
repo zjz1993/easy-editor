@@ -119,12 +119,12 @@ useEditor({
 **问题**：
 - `extensions` 在 root.tsx 每次 render 重建
 - 传入 `useTiptapWithSync` 后，useEffect (`useTiptapWithSync.ts:69`) 依赖 `[extensions, editor]`
-- 引用一变就调 `editor.setOptions({ extensions })` —— 这是**全量重建 schema** 的昂贵操作
+- Tiptap 3.35.2 中 `editor.setOptions({ extensions })` 更新视图选项，无法热替换扩展或重建 schema
 - 实际上 features 只在 mount 时生效（`useFeaturesWarning` 有警告），extensions 完全可以一次定型
 
 **修复方向**：用 `useMemo` 包裹 extensions 数组，依赖项只放真正影响配置的值。
 
-- [x] 已修复（2026-08-20）：扩展组装整体迁入 `hooks/useEditorExtensions.ts` 并 `useMemo` 化，依赖仅含 features 布尔值与 imageProps/fileProps/videoProps/placeholder/title/onCharacterCount 等真实配置项。无关键变化时 `useTiptapWithSync` 的 `setOptions` effect 不再触发，schema 不再重复重建。
+- [x] 已修复（2026-08-20）：扩展组装整体迁入 `hooks/useEditorExtensions.ts` 并 `useMemo` 化，依赖仅含 features 布尔值与 imageProps/fileProps/videoProps/placeholder/title/onCharacterCount 等真实配置项。2026-12-25 删除了无效的扩展回填 effect。外部扩展只在创建时读取。
 
 ### P1-4 字数统计每个 transaction 全文计数
 
@@ -254,3 +254,4 @@ placeholder 同步通过 `dispatch(empty tr)` 触发重绘，开销不小。
 | 2026-08-19 | P1-4（新增条目） | 字数统计防抖：扩展 `onUpdate` 300ms 防抖 + `CharacterCountBar` 按 doc 引用去重；`OutlineExtension` 全文重算防抖 + 补 `onCreate` 初始计算 | （未提交） |
 | 2026-08-20 | P1-3 | 扩展组装迁入 `hooks/useEditorExtensions.ts` 并 `useMemo` 化（依赖仅 features 布尔值与真实配置项）；同批完成 root.tsx 第一/二批拆分（layers/、useOnChangePipeline、useSearchReplaceUI、useFeaturesWarning），root.tsx 513 → 236 行 | （未提交） |
 | 2026-08-24 | P1-2 关联（初始加载 flushSync 警告） | `useTiptapWithSync` 的 `lastAppliedContentRef` 初始值改为首渲染 content：初始挂载不再对同一份初始 content 重复 `setContent` 全量重建 doc（该 dispatch 在 commit 的 passive effects 同步 flush 上下文里执行，初始 content 含 React NodeView 时 `ReactNodeViewRenderer` 内部 flushSync 撞上 React 提交上下文，必现 "flushSync was called from inside a lifecycle method" 警告）；同修可选字段 undefined 覆盖 Tiptap 默认 options 的问题（editorProps undefined 构造期崩溃、autofocus undefined 意外自动聚焦） | （未提交） |
+| 2026-12-25 | P1-3 | 删除扩展回填，按权限布尔值订阅。保存复用 doc 快照，无回调时跳过序列化。 | （未提交） |

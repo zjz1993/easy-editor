@@ -1,19 +1,16 @@
+import {useIsEditable} from '@textory/context';
 import {NodeViewWrapper, useEditorState} from '@tiptap/react';
 import type {NodeViewProps} from '@tiptap/core';
 import cx from 'classnames';
 import {isViewEditable, PREVIEW_CLS} from '@textory/editor-utils';
-import {Iconfont, Popover} from '@textory/editor-common';
+import {Iconfont, IntlComponent, Popover} from '@textory/editor-common';
 import {type FC, useEffect, useRef, useState} from 'react';
 import useHandleChangeImageSize from './hooks/useHandleChangeImageSize.ts';
 import ImageNodeToolbar from './ImageNodeToolbar.tsx';
-import {attachmentUploadPluginKey} from '@textory/extension-upload';
+import {uploadPluginKey} from '@textory/extension-upload';
 import ImageErrorView from './ImageErrorView.tsx';
-import {isEmpty, isNil} from "lodash-es";
+import {isNil} from "lodash-es";
 
-const fileToObjectUrl = (file: Blob | MediaSource) => {
-  const url = window.URL || window.webkitURL;
-  return url.createObjectURL(file);
-};
 const getProgressCircleProps = (value: number) => {
   const onePercentDeg = 360 / 100;
   const rightRotateDeg = value <= 50 ? onePercentDeg * value : 180;
@@ -27,39 +24,9 @@ const getProgressCircleProps = (value: number) => {
   };
 };
 
-const ImageView: FC<NodeViewProps> = props => {
-  const imgRef = useRef<HTMLImageElement>();
-  const popoverRef = useRef<any>();
-  const [imageRatio, setImageRatio] = useState<number | undefined>();
-  const { updateAttributes, node, selected, editor, view, getPos } = props;
-  const { attrs } = node;
-  const { width, height, src, textAlign, id, uploadKey, hasBorder, isError } = attrs;
-  const containerRef = useRef(null);
-  const { handleMouseDown, size, changeSize } = useHandleChangeImageSize({
-    containerRef,
-    initWidth: width,
-    initHeight: height,
-    ratio: imageRatio,
-    onResizeEnd: data => {
-      updateAttributes(data);
-    },
-  });
-  const handleClickImage = () => {
-    if (isError) {
-      return;
-    }
-    // 如果需要手动触发选中状态，可以使用 editor 的命令
-    const pos = getPos();
-    editor.chain().setNodeSelection(pos).run(); // 手动选中节点
-  };
-  const handleRemove = () => {
-    const imagePos = getPos();
-    const tr = view.state.tr;
-    tr.delete(imagePos, imagePos + 1);
-    view.dispatch(tr);
-    view.focus();
-  };
+function useImageDrop({editor, getPos, node}: NodeViewProps, isEditable: boolean) {
   useEffect(() => {
+    if (!isEditable) return;
     const editorDom = editor.view.dom;
 
     const handleDragOver = (event: DragEvent) => {
@@ -93,7 +60,87 @@ const ImageView: FC<NodeViewProps> = props => {
       editorDom.removeEventListener('dragover', handleDragOver);
       editorDom.removeEventListener('drop', handleDrop);
     };
-  }, [editor, getPos, node]);
+  }, [editor, getPos, node, isEditable]);
+}
+
+function useImageSource(editor: NodeViewProps['editor'], uploadKey: string, id: string, remoteSrc: string | null) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const {progress, preview} = useEditorState({
+    editor,
+    selector: ({editor}) => {
+      const local = uploadPluginKey.getState(editor.state);
+      return {
+        progress: local?.progressMap[uploadKey || id],
+        preview: local?.previewMap[uploadKey],
+      };
+    },
+  });
+  const src = remoteSrc || preview || undefined;
+  const waiting = !src && !!uploadKey && progress === undefined;
+  const loadFailed = !!src && src === failedSrc;
+
+  return {src, progress, waiting, loadFailed, onError: () => setFailedSrc(src ?? undefined)};
+}
+
+function useImageSize({editor, node, updateAttributes}: NodeViewProps, progress?: number) {
+  const [imageRatio, setImageRatio] = useState<number>();
+  const {width, height} = node.attrs;
+  const containerRef = useRef(null);
+  const { handleMouseDown, size, changeSize } = useHandleChangeImageSize({
+    containerRef,
+    initWidth: width,
+    initHeight: height,
+    ratio: imageRatio,
+    onResizeEnd: data => {
+      updateAttributes(data);
+    },
+  });
+  const handleLoad = ({currentTarget}: React.SyntheticEvent<HTMLImageElement>) => {
+    const {naturalWidth, naturalHeight} = currentTarget;
+    if (!naturalHeight || !naturalWidth) return;
+    const ratio = naturalWidth / naturalHeight;
+    setImageRatio(ratio);
+    // Size a local upload after decoding, without delaying placeholder insertion.
+    if (progress !== undefined && !width && editor.isEditable && editor.view.dom.clientWidth) {
+      const w = Math.min(naturalWidth, editor.view.dom.clientWidth);
+      changeSize(w, w / ratio);
+      updateAttributes({width: w, height: w / ratio});
+    }
+  };
+  const onWidthChange = (value: number) => {
+    if (!imageRatio || !editor.isEditable) return;
+    const newHeight = value / imageRatio;
+    changeSize(value, newHeight);
+    updateAttributes({width: value, height: newHeight});
+  };
+  return {containerRef, handleMouseDown, handleLoad, onWidthChange, size};
+}
+
+const ImageView: FC<NodeViewProps> = props => {
+  const popoverRef = useRef<any>();
+  const { updateAttributes, node, selected, editor, view, getPos } = props;
+  const isEditable = useIsEditable(editor);
+  const {attrs} = node;
+  const {width, src: remoteSrc, textAlign, id, uploadKey, hasBorder, isError} = attrs;
+  const {src, progress, waiting, loadFailed, onError} = useImageSource(editor, uploadKey, id, remoteSrc);
+  const {containerRef, handleLoad, size, handleMouseDown, onWidthChange} = useImageSize(props, progress);
+  const selectable = isEditable && !isError && !loadFailed;
+  const handleClickImage = () => {
+    if (!selectable) {
+      return;
+    }
+    // 如果需要手动触发选中状态，可以使用 editor 的命令
+    const pos = getPos();
+    editor.chain().setNodeSelection(pos).run(); // 手动选中节点
+  };
+  const handleRemove = () => {
+    const imagePos = getPos();
+    const tr = view.state.tr;
+    tr.delete(imagePos, imagePos + 1);
+    view.dispatch(tr);
+    view.focus();
+  };
+  useImageDrop(props, isEditable);
   const getProgressCircleHTML = (value: number) => {
     const { leftRotateDeg, rightRotateDeg, rightAnimationCls } =
       getProgressCircleProps(value);
@@ -116,18 +163,6 @@ const ImageView: FC<NodeViewProps> = props => {
     );
   };
 
-  const progress = useEditorState({
-    editor,
-    // Prefer uploadKey — survives UniqueID rewrites of `id`. Fall back to id
-    // for legacy nodes inserted before uploadKey existed.
-    selector: ({ editor }) => {
-      const pluginState = attachmentUploadPluginKey.getState(editor.state);
-      const map = pluginState?.progressMap;
-      if (!map || isEmpty(map)) return undefined;
-      return uploadKey ? (map[uploadKey] ?? 0) : (map[id] ?? 0);
-    },
-  });
-
   const normalImg = (
     <>
       <div className={PREVIEW_CLS.FULL_SCREEN}>
@@ -138,11 +173,11 @@ const ImageView: FC<NodeViewProps> = props => {
           <div className="textory-image__placeholder">
             {getProgressCircleHTML(progress)}
           </div>
-          <img src={src} />
+          {src && <img src={src} onLoad={handleLoad} alt="" />}
         </>
       ) : (
         <Popover
-          disabled={!editor.isEditable}
+          disabled={!isEditable}
           ref={popoverRef}
           content={
             <ImageNodeToolbar
@@ -157,41 +192,14 @@ const ImageView: FC<NodeViewProps> = props => {
               onBorder={() => {
                 updateAttributes({ hasBorder: !hasBorder });
               }}
-              onWidthChange={value => {
-                if (imageRatio) {
-                  const newHeight = value / imageRatio;
-                  changeSize(value, newHeight);
-                  updateAttributes({ width: value, height: newHeight });
-                }
-              }}
+              onWidthChange={onWidthChange}
             />
           }
           triggerAction="hover"
         >
           <img
-            onLoad={() => {
-              const $image = imgRef.current;
-              const checkImageShow = ($image: HTMLImageElement) => {
-                return new Promise((resolve, reject) => {
-                  if (!$image) {
-                    reject();
-                  }
-                  const checkImageSize = () => {
-                    if ($image.clientWidth > 0 && $image.clientHeight > 0) {
-                      resolve('');
-                    } else {
-                      requestAnimationFrame(checkImageSize);
-                    }
-                  };
-                  checkImageSize();
-                });
-              };
-              checkImageShow($image).then(() => {
-                const ratio = $image.clientWidth / $image.clientHeight;
-                setImageRatio(ratio);
-              });
-            }}
-            ref={imgRef}
+            onError={onError}
+            onLoad={handleLoad}
             src={src}
             alt=""
             width={size.width}
@@ -225,7 +233,7 @@ const ImageView: FC<NodeViewProps> = props => {
 
   return (
     <NodeViewWrapper
-      draggable="true"
+      draggable={isEditable}
       ref={containerRef}
       className={cx(
         `textory-image-${textAlign}`,
@@ -238,13 +246,17 @@ const ImageView: FC<NodeViewProps> = props => {
       <span
         className={cx(
           'textory-image',
-          !isError && 'selectable',
+          selectable && 'selectable',
           !progress && 'textory-image-normal',
           hasBorder && 'textory-image-border',
         )}
         data-id={id}
       >
-        {isError ? <ImageErrorView onRemove={handleRemove} /> : normalImg}
+        {isError || loadFailed ? (
+          <ImageErrorView loadFailed={loadFailed} onRemove={isEditable ? handleRemove : undefined} />
+        ) : waiting ? (
+          <span>{IntlComponent.get('collab.media.uploading')}</span>
+        ) : normalImg}
       </span>
     </NodeViewWrapper>
   );

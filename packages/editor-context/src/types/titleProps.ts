@@ -1,6 +1,7 @@
 export interface ITitleProps {
   onTitleChange: (title: string | undefined) => void;
-  canEditTitle: boolean;
+  canEditTitle?: boolean;
+  onTitleInput?: (title: string, displayedBefore: string) => void;
   showTitle: boolean;
   maxLength: number;
   autoFocus: boolean;

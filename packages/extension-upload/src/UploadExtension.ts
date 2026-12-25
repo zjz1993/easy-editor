@@ -1,5 +1,5 @@
 import {Extension} from '@tiptap/core';
-import {createUploadPlugin} from './plugin/ProgressPlugin.ts';
+import {createUploadPlugin, uploadPluginKey} from './plugin/ProgressPlugin.ts';
 import uploadPasteAndDropPlugin from './plugin/pasteDrop.ts';
 
 /**
@@ -20,11 +20,13 @@ import uploadPasteAndDropPlugin from './plugin/pasteDrop.ts';
  */
 export const UploadExtension = Extension.create({
   name: 'upload',
-  addProseMirrorPlugins() {
-    const plugins = [createUploadPlugin()];
-    if (this.editor.isEditable) {
-      plugins.push(uploadPasteAndDropPlugin());
+  onDestroy() {
+    const previews = uploadPluginKey.getState(this.editor.state)?.previewMap;
+    for (const url of Object.values(previews ?? {})) {
+      if (url) URL.revokeObjectURL(url);
     }
-    return plugins;
+  },
+  addProseMirrorPlugins() {
+    return [createUploadPlugin(), uploadPasteAndDropPlugin()];
   },
 });

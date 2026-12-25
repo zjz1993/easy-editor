@@ -1,4 +1,5 @@
 export type ImageOptions = {
+  lockWhenReadonly?: boolean;
   inline: boolean;
 
   allowBase64: boolean;

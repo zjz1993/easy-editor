@@ -12,10 +12,10 @@ import type {IFileProps} from '@textory/context';
  * `@textory/extension-upload`'s `UploadExtension` and must be registered
  * separately at the editor root.
  */
-const FileExtension = Extension.create<Partial<IFileProps>>({
+const FileExtension = Extension.create<Partial<IFileProps> & {lockWhenReadonly?: boolean}>({
   name: 'fileAttachment',
   addExtensions() {
-    return [FileNode];
+    return [FileNode.configure({lockWhenReadonly: this.options.lockWhenReadonly ?? true})];
   },
   addCommands() {
     return {

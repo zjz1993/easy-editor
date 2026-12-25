@@ -2,7 +2,7 @@ import {Iconfont, IntlComponent} from '@textory/editor-common';
 import type {FC} from 'react';
 
 interface FileErrorViewProps {
-  onRemove: () => void;
+  onRemove?: () => void;
 }
 
 const FileErrorView: FC<FileErrorViewProps> = ({ onRemove }) => {
@@ -12,11 +12,11 @@ const FileErrorView: FC<FileErrorViewProps> = ({ onRemove }) => {
         <Iconfont type="icon-file" style={{ marginRight: 5 }} />
         <span>{IntlComponent.get('file.upload.failed')}</span>
       </div>
-      <Iconfont
+      {onRemove && <Iconfont
         type="icon-close"
         className="close-icon"
         onClick={onRemove}
-      />
+      />}
     </div>
   );
 };

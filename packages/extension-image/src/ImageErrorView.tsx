@@ -1,13 +1,13 @@
 import {Iconfont, IntlComponent} from '@textory/editor-common';
 
-const ImageErrorView = ({ onRemove }: { onRemove: () => void }) => {
+const ImageErrorView = ({onRemove, loadFailed}: {onRemove?: () => void; loadFailed?: boolean}) => {
   return (
     <div className="textory-image-upload-error">
       <div className="inner-wrapper">
         <Iconfont type="image" style={{ marginRight: 5 }} />
-        <span>{IntlComponent.get('image.upload.failed')}</span>
+        <span>{IntlComponent.get(loadFailed ? 'image.load.failed' : 'image.upload.failed')}</span>
       </div>
-      <Iconfont type="close" className="close-icon" onClick={onRemove} />
+      {onRemove && <Iconfont type="close" className="close-icon" onClick={onRemove} />}
     </div>
   );
 };

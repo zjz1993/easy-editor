@@ -24,6 +24,8 @@ export interface ImportCallbacks {
  * Options for the high-level `importWORD` function.
  */
 export interface ImportWORDOptions extends ImportCallbacks {
+  /** Default: replace the document. In collaborative sessions insert at the current selection. */
+  mode?: 'insert' | 'replace';
   /** The .docx file to import */
   file: File;
   /** The Tiptap editor instance to inject content into */

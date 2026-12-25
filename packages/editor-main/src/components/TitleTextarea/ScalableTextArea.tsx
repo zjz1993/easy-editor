@@ -1,61 +1,40 @@
 import ClassNames from 'classnames';
-import { pick } from 'lodash-es';
-import React, { useEffect, useRef, useState } from 'react';
+import React, {useState} from 'react';
 import type {CSSProperties} from 'react';
 
 const ScalableTextArea = (props: {
   className?: string;
   style?: CSSProperties;
-  value: any;
+  value?: string;
   autoFocus?: boolean;
-  onChange?: (e: string) => void;
+  onChange?: (value: string, displayedBefore: string) => void;
   placeholder?: string;
   disabled?: boolean;
   maxLength?: number;
   onFocus?: () => void
   onBlur?: () => void
 }) => {
-  const { className, style, value, autoFocus } = props;
-  const textAreaProps = pick(props, [
-    'disabled',
-    'readOnly',
-    'placeholder',
-    'onFocus',
-    'onBlur',
-    'onKeyDown',
-    'onKeyUp',
-    'onChange',
-    'maxLength',
-  ]);
-  const [text, setText] = useState(value);
-  const inputRef = useRef<any>();
-
+  const {className, style, value = '', onChange, ...textAreaProps} = props;
+  const [draft, setDraft] = useState({source: value, text: value});
+  // 回显与输入回调在同一次提交中对齐，避免 effect 执行前读到上一版标题。
+  if (draft.source !== value) setDraft({source: value, text: value});
+  const {text} = draft;
   const cls = ClassNames('textory-scalable-textarea', className);
-  const placeholderText = `${value}'\n'`
-  useEffect(() => {
-    setText(value);
-  }, [value]);
 
   return (
     <div className={cls} style={style}>
-      <div className="invisible-placeholder">{placeholderText}</div>
+      <div className="invisible-placeholder">{text}{'\n'}</div>
       <textarea
-        ref={inputRef}
         value={text}
-        autoFocus={autoFocus}
         {...textAreaProps}
         onChange={(e) => {
           const str = e.target.value;
-          setText(str);
-          if (textAreaProps.onChange) {
-            textAreaProps.onChange(e.target.value);
-          }
+          setDraft({source: value, text: str});
+          onChange?.(str, text);
         }}
       />
     </div>
   );
 };
 
-export default React.memo(ScalableTextArea, (prevProps, nextProps) => {
-  return prevProps.value === nextProps.value;
-});
+export default React.memo(ScalableTextArea);

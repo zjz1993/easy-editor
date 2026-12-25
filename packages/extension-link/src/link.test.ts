@@ -179,3 +179,11 @@ describe('链接点击', () => {
     expect(open).not.toHaveBeenCalled();
   });
 });
+
+it.each([true, false])('自动链接仅处理本地编辑，远端标记 %s', remote => {
+  mount();
+  const tr = editor.state.tr.insertText('https://example.org ');
+  if (remote) tr.setMeta('y-sync$', {isChangeOrigin: true});
+  editor.view.dispatch(tr);
+  expect(links()).toHaveLength(remote ? 0 : 1);
+});
