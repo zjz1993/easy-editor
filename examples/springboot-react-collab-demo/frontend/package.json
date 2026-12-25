@@ -1,0 +1,28 @@
+{
+  "name": "shared-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run src"
+  },
+  "dependencies": {
+    "@textory/editor": "workspace:^",
+    "@textory/editor-collab": "workspace:^",
+    "@textory/editor-common": "workspace:^",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.32"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react-swc": "^4.3.1",
+    "sass": "^1.64.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.4",
+    "vitest": "^4.1.10"
+  }
+}

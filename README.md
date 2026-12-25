@@ -52,6 +52,7 @@ export default function App() {
 
 ## 接入指南
 
+- [Spring Boot + React/Vite 多人协同示例](./examples/springboot-react-collab-demo/README.md) · 注册登录、共享文档、实时编辑和 H2 持久化
 - [保存和恢复正文、功能开关及完整 peer 依赖表](./packages/editor-main/README.md)
 - [React 组件 API](./dev/editor-demo/src/docs/api/editor.md) · [完整接入示例](./dev/editor-demo/src/sections/EditorDemo.tsx)
 - [图片上传](./dev/editor-demo/src/docs/guide/image-upload.md) · [视频上传](./dev/editor-demo/src/docs/guide/video-upload.md) · [Word 导出](./dev/editor-demo/src/docs/guide/export.md)
