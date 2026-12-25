@@ -1,7 +1,7 @@
 # Spec: 多人协同编辑（Collaboration）
 
 - 日期：2026-12-10
-- 状态：implementing（2026-12-25 用户确认，P0 已提交，P1 已完成双端验证，P2 服务联调待开发）
+- 状态：implementing（2026-12-25 用户确认，P0 与 P1 已提交，P2 联调验收通过，P3 尚未开始）
 - 本轮规划见 §0.5 和 §4.10。§0–§1.1 的早期版本、实验与讨论保留作历史记录，当前方案和验收以 §4、§7 为准。
 - 相关讨论：2026-12-10 `grill-with-docs` 盘问会话，逐题结论见 §0；用户两轮复核意见及修订见 §0.3、§0.4
 - 2026-12-15 更新了标题输入定位、初始化与重试、权限刷新和只读光标的技术方案及验收条件。§0.3、§0.4 保留历次复核记录，当前实现以 §4 和 §7 为准。
@@ -666,11 +666,13 @@ awareness 交换               用 y-protocols 的 encodeAwarenessUpdate / apply
 
 ```
 dev/collab-server/          # @hocuspocus/server + 文件持久化
-dev/editor-demo/src/sections/CollabDemo.tsx   # 同页双编辑器（不依赖服务器）
+dev/editor-demo/src/pages/CollabPage.tsx      # 同页双编辑器（不依赖服务器）
 dev/editor-demo/src/pages/CollabLivePage.tsx  # 连参考 server 的真实多端页面
 ```
 
-- 参考 server 端口避开现有 3001，具体值实现时定；Vite 增加 WebSocket 代理。
+- 本机参考服务监听 `127.0.0.1:12365`，Vite 代理 `/collab-ws` 与 `/collab-api`。Playwright 另用端口 12366 和独立数据目录。联网示例路由为 `/collab/live/:room`，见[双窗口截图](./p2-live.png)。
+- 服务读取构建后的 `@textory/editor-collab/derive`。首次启动先构建工作区。仅在 dev 中引入 Hocuspocus 4.10.0。服务端和启动该服务的 Playwright 使用 Node 22+。
+- 单机文件存储使用 Yjs 二进制快照。通过临时文件与原子替换保存，初始更新通过硬链接排他创建，已存在或加载中的房间拒绝迁移。示例不含生产权限校验。
 - Playwright `webServer` 改为数组，同时启动 demo 与参考 server。
 - 参考 server **只负责持久化与派生 JSON**，不做内容解析（Q5b、Q20）。
 - 参考 server 另提供一个「按文档原子接收初始 update」的示例接口，用来验证指南里严格一次播种的做法（Q32）；它只是 dev 示例，不是 Textory 承诺的后端接口。
@@ -865,7 +867,7 @@ $collab-user-1 ~ $collab-user-8: ...;
 
 ### 需要同步的文档（demo）
 
-- `src/sections/EditorDemo.tsx` 补充 `extensions`、`canEditTitle` 和 `onTitleInput` 的接入示例。`CollabDemo.tsx` 展示双端同步、只读切换与标题绑定。
+- `src/sections/EditorDemo.tsx` 补充 `extensions`、`canEditTitle` 和 `onTitleInput` 的接入示例。`CollabPage.tsx` 展示双端同步、只读切换与标题绑定。
 - `src/docs/api/editor.md`：`extensions` prop；`titleProps.canEditTitle`；标题用户输入通道（含 `displayedBefore` 参数）；「协同」章节指引。
 - `src/docs/api/types.md`：`extensions` 类型；协同相关类型。
 - `src/docs/api/extensions.md`：`importWORD` 的 `mode`；`@textory/editor-collab`；图片 / 附件 / 视频节点的 `lockWhenReadonly`。
@@ -883,7 +885,7 @@ $collab-user-1 ~ $collab-user-8: ...;
 
 - 新增依赖：仅 `@textory/editor-collab` 的 peer 依赖与 `dev/` 下的参考 server 依赖。
 - 不需要 polyfill。
-- 浏览器目标不变（es2018）；Node 仍为 ≥ 20.19。
+- 浏览器目标不变（es2018）。编辑器仍支持 Node ≥ 20.19。P2 参考服务使用 @hocuspocus/server 4.10.0，其 engines 要求 Node ≥ 22。启动参考服务及运行协同 E2E 时使用 Node 22+，本地验证用 24.18.0。
 - 沿用 Tiptap 3.35.2。协同扩展对 core 和 pm 都要求精确匹配。工作区验证 y-tiptap 3.3.2、Yjs 13.6.32、y-protocols 1.0.7，确认各自只有一个运行时实例。
 
 ## 7. 验收标准
@@ -990,13 +992,15 @@ $collab-user-1 ~ $collab-user-8: ...;
 
 ### P2 联调与文档
 
-- [ ] 参考 server 启动后，两个浏览器标签打开同一文档可实时互通；重启 server 后内容仍在；JSON 接口返回与编辑器一致的派生 JSON
-- [ ] 参考 server 的「按文档原子接收初始 update」示例接口：同一文档提交两次只接受一次；接收后打开该文档不会触发运行时初始化
+见 [P2 逐项验收记录](./tasks.md#p2-验收依据)。
+
+- [x] 参考 server 启动后，两个浏览器标签打开同一文档可实时互通；重启 server 后内容仍在；JSON 接口返回与编辑器一致的派生 JSON
+- [x] 参考 server 的「按文档原子接收初始 update」示例接口：同一文档提交两次只接受一次；接收后打开该文档不会触发运行时初始化
 - [x] demo 新增同页双编辑器演示，无需服务器即可看到实时同步
-- [ ] Playwright 双 browser context 覆盖标题交错删除、初始化失败后重试和权限双向切换。切换后无需额外操作即可断言 `contenteditable`、工具栏、标题禁用状态、媒体控件与远端选区。另测只读端获得焦点后仍不发布光标，两端成员列表完整。
-- [ ] 记录大文档双端输入的性能基线并登记到 `.ai/performance-issues.md`；不设硬门槛
-- [ ] 文档已更新：`guide/collaboration.md`、`intro.md` 导航、`api/editor.md`、`api/types.md`、`api/extensions.md`
-- [ ] build 通过、demo 无 console error
+- [x] Playwright 双 browser context 覆盖标题交错删除、初始化失败后重试和权限双向切换。切换后无需额外操作即可断言 `contenteditable`、工具栏、标题禁用状态、媒体控件与远端选区。另测只读端获得焦点后仍不发布光标，两端成员列表完整。
+- [x] 记录大文档双端输入的性能基线并登记到 `.ai/performance-issues.md`；不设硬门槛
+- [x] 文档已更新：`guide/collaboration.md`、`intro.md` 导航、`api/editor.md`、`api/types.md`、`api/extensions.md`
+- [x] build 通过、demo 无 console error
 
 ### P3 standalone-collab
 

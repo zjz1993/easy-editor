@@ -6,6 +6,8 @@
   "scripts": {
     "clean": "pnpm turbo run clean --filter=@textory/* --concurrency=16",
     "start": "pnpm turbo run dev --filter=editor-demo",
+    "start:collab": "node dev/collab-server/server.mjs",
+    "test:collab": "playwright test test/collaboration.spec.ts --workers=1",
     "start:standalone": "pnpm turbo run build --filter=@textory/standalone && pnpm --filter standalone-demo dev",
     "build": "turbo run build --filter=@textory/*",
     "build:docs": "pnpm --filter @textory/standalone build && cd dev/editor-demo && npm run build",

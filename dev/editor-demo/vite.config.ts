@@ -103,6 +103,13 @@ export default defineConfig(({command}) => ({
   },
   server:{
     proxy:{
+      '/collab-ws': {
+        target: 'ws://127.0.0.1:' + (process.env.COLLAB_PORT ?? '12365'),
+        ws: true,
+      },
+      '/collab-api': {
+        target: 'http://127.0.0.1:' + (process.env.COLLAB_PORT ?? '12365'),
+      },
       "/api":{
         target:"http://localhost:3001",
         changeOrigin: true,

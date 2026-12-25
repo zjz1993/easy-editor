@@ -23,7 +23,7 @@ description: Textory 文档首页
 | --- | --- |
 | [快速开始](/docs/guide/start) | 第一次接入 Textory 的开发者 |
 | [基本用法](/docs/guide/usage) | 想了解常用 props 的开发者 |
-| [多人协同编辑](/docs/guide/collaboration) | 查看双端示例，接入 Y.Doc 和同步服务 |
+| [多人协同编辑](/docs/guide/collaboration) | 运行同页示例或本地 WebSocket 服务，验证跨窗口编辑和断线恢复 |
 | [扩展包接入](/docs/guide/extensions) | 想按需开启/关闭扩展的开发者 |
 | [图片上传](/docs/guide/image-upload) | 想自定义图片上传通道的开发者 |
 | [文件上传](/docs/guide/file-upload) | 想接入文件附件的开发者 |

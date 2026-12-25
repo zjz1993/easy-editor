@@ -35,6 +35,8 @@
 
 ### P3 — 集成与外围
 
+- [x] `dev/collab-server/server.test.mjs` 与 `test/collaboration.spec.ts` — 文件恢复、原子迁移和跨浏览器上下文联调
+
 - [ ] `editor-context` — Provider、hooks（useEditorProps 默认值合并等）
 - [ ] `standalone` — adapter / create（偏集成，可放最后或改用 e2e）
 
@@ -55,3 +57,4 @@
 | 2026-12-17 | P1 链接、任务列表、缩进、高亮、字号和代码块 | 全仓行 41.65%，分支 35.66% | 新增 56 个用例，全量 328 个通过。修复链接编辑误删相邻文字、取消链接范围、任务复选框同步、字号导入与清除、代码块 Tab 作用范围及跨空行选区偏移。 |
 | 2026-12-25 | 协同 P0，`collaboration.test.tsx`、`uploadEntries.test.tsx`、`uploadPreview.test.tsx`、链接及 Word 导入 | 本轮未重测覆盖率 | 新增 18 条用例，覆盖扩展冲突与协同守卫、权限切换、标题输入、上传入口与预览回收。40 个文件共 346 条测试通过。 |
 | 2026-12-25 | 协同 P1，`editor-collab/src/peers.test.tsx` 和 `title.test.ts` | 本轮未重测覆盖率 | 新增 43 条用例，42 个文件共 389 条通过。使用独立 Y.Doc 和 Awareness 交换更新。 |
+| 2026-12-25 | 协同 P2 参考服务与 Playwright | 不计入 Vitest 覆盖率 | Node 集成测试 2 条、双端浏览器测试 5 条通过。全量 Vitest 389 条通过。 |

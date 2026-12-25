@@ -11,6 +11,64 @@ description: 接入 Yjs、同步标题和正文、切换编辑权限
 
 示例使用两个独立的 Y.Doc，在同一页面内交换文档和在线状态。刷新页面会清空示例数据。生产环境由应用提供连接、鉴权、持久化和重连服务。服务端也要校验写权限。
 
+## 本地联网示例
+
+使用工作区根目录启动两个进程。编辑器要求 Node 20.19 或以上，参考服务依赖的 Hocuspocus 4.10.0 要求 Node 22 或以上。以下命令使用本地已安装的 Node 24，pnpm 由 Corepack 按仓库版本选择。
+
+```bash
+# 终端一，首次运行先生成服务端需要的 derive 入口
+nvm use 20.19.0
+corepack pnpm install
+corepack pnpm build
+corepack pnpm start
+
+# 终端二
+nvm use 24.18.0
+corepack pnpm start:collab
+```
+
+1. 访问 [本地联网房间](http://localhost:5173/collab/live/demo)，点击「新窗口加入」。在一个窗口输入正文和标题，另一个窗口会收到修改。将 URL 末尾的 `demo` 换成新的房间名可打开独立文档。名称支持 1 至 80 个英文字母、数字、短横线和下划线。
+2. 取消「允许编辑」或在 URL 后添加 `?readonly`。该页仍显示成员和文档更新，不显示或发布选区。可以用 `?name=Alice` 指定显示名。
+3. 首次同步后点击「模拟断线」，在两个窗口分别输入文字。点击「重新连接」，两端都保留各自的修改。离线变更暂存在内存里，重新连接前关闭窗口会丢失尚未同步的内容。
+4. 等双方完成同步，关闭两个窗口，在终端二按 Ctrl+C 后重启服务。重新打开原房间验证恢复。也可以访问 [派生 JSON](http://localhost:5173/collab-api/docs/demo) 检查结果。
+5. 使用未打开过的房间和 `?seed=invalid` 可体验错误恢复。出现提示后点击「使用示例内容重试」。已有内容的房间会忽略种子。
+
+参考服务仅监听本机 127.0.0.1，默认端口 12365。Vite 将 `/collab-ws` 和 `/collab-api` 代理到该服务。自定义端口时两个进程都要设置相同的 `COLLAB_PORT`。默认数据目录为 `dev/collab-server/.data/`，也可通过 `COLLAB_DATA_DIR` 指定绝对路径。每个房间保存一份二进制 Yjs 快照，写入防抖 250ms，最长等待 1500ms。状态条显示的「已同步」指连接同步完成，无法保证进程异常中断前所有修改都已落盘。
+
+> 本机示例没有账号鉴权。页面中的编辑权限开关用于体验客户端行为。生产服务需要单独校验每次加入、写入和迁移的权限。静态托管只提供同页演示，联网模式需要自行配置 WebSocket 和 HTTP 路由。
+
+## 一次性初始化与迁移
+
+在已有房间中点击「创建文档副本」，浏览器用当前编辑器的 schema 生成完整的初始更新，将其发送给一个尚未打开的新房间。成功后点击「打开副本」。原文档和副本之后各自编辑。
+
+批量迁移要为同一篇文档使用固定的目标 ID。先提交初始更新，再让任何客户端连接目标房间。服务端只处理 Yjs 更新，无需解析富文本 HTML。
+
+```ts
+import type {Editor} from '@tiptap/core'
+import {buildSeedUpdate} from '@textory/editor-collab'
+
+async function initialize(id: string, source: Editor, title: string) {
+  const content = source.isEmpty ? undefined : source.getJSON()
+  const update = buildSeedUpdate({content, title}, source.schema)
+  const response = await fetch('/collab-api/docs/' + encodeURIComponent(id) + '/seed', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/octet-stream'},
+    body: new Uint8Array(update),
+  })
+  if (response.status === 409) return 'occupied'
+  if (response.status !== 201) throw new Error(`HTTP ${response.status}`)
+  return 'created'
+}
+```
+
+| 本机接口 | 行为 |
+| --- | --- |
+| `POST /collab-api/docs/:id/seed` | 只接收完整且带初始化标记的二进制更新。成功返回 201，房间已加载、正在加载或已有文件时返回 409。非法更新返回 400，超过 8 MiB 返回 413，媒体类型不符返回 415。 |
+| `GET /collab-api/docs/:id` | 返回 `title`、`json`、`text`、`initialized`。优先读取在线状态，否则读取磁盘快照。不存在时返回 404。 |
+| `GET /collab-api/health` | 服务就绪返回 200。 |
+
+本机单进程示例先写完整临时文件，再用同目录硬链接排他创建目标文件。相同 ID 的并发提交只有一个能成功。收到 409 时请核对原文档，避免覆盖已有内容。生产集群可使用数据库唯一约束或对象存储的条件创建，并协调在线房间的加载时序。
+
 ## React 接入
 
 工作区中使用 `@textory/editor-collab`，保持同一份 React、Tiptap、Yjs、y-protocols 依赖。当前验证版本为 Tiptap 3.35.2、@tiptap/y-tiptap 3.3.2、Yjs 13.6.32 和 y-protocols 1.0.7。
@@ -36,7 +94,7 @@ export function SharedNote({doc, provider, user, editable}: CollabEditorProps) {
 }
 ```
 
-同一会话内保持 `doc` 和 `provider` 引用稳定，确保 `provider.awareness.doc === doc`。组件在卸载时移除监听和本地在线状态，应用负责释放 provider 与文档。建议在会话外层按文档 ID 设置 React key。更换 `doc`、`field` 或 `provider` 会重新创建内部编辑器。
+在会话创建时构造 provider，避免在 JSX 每次渲染时新建连接。示例代码见 `dev/editor-demo/src/pages/CollabLivePage.tsx`。同一会话内保持 `doc` 和 `provider` 引用稳定，确保 `provider.awareness.doc === doc`。组件在卸载时移除监听和本地在线状态，应用负责释放 provider 与文档。建议在会话外层按文档 ID 设置 React key。更换 `doc`、`field` 或 `provider` 会重新创建内部编辑器。
 
 - 首次同步完成前保持只读。同步完成后按 `editable` 控制权限，断线期间可继续编辑，重新连接后由 provider 合并更新。
 - `titleProps.canEditTitle={false}` 可单独锁定标题。`presence={false}` 隐藏状态条。用户颜色使用六位十六进制字符串。

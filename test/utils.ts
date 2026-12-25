@@ -36,7 +36,7 @@ export const MOD = process.platform === 'darwin'
   ? 'Meta'
   : 'Control';
 
-export const BASE_URL = 'http://localhost:5173';
+export const BASE_URL = 'http://localhost:' + (process.env.PLAYWRIGHT_PORT ?? '5173');
 
 /**
  * 递归查找 ProseMirror JSON 中所有 type 为 nodeType 的节点

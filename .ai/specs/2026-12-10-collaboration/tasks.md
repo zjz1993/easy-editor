@@ -21,8 +21,8 @@
 ## P2 联调
 
 - [x] 同页双端示例提前在 P1 提供，位于 `/collab`。
-- [ ] 提供带持久化的参考服务、原子迁移示例和真实双端页面。
-- [ ] Playwright 覆盖网络与权限切换，记录性能基线，完善接入指南。
+- [x] 提供带持久化的参考服务、原子迁移示例和真实双端页面。
+- [x] Playwright 覆盖网络与权限切换，记录性能基线，完善接入指南。
 
 ## P3 独立脚本
 
@@ -88,3 +88,19 @@ P0 使用最小的同名扩展触发守卫。首次同步、按人撤销、Yjs �
 | 56 | 通过。新增 43 条测试，全仓 42 个测试文件、389 条通过。React Doctor 新包全量 100/100，仓库增量 74/100，两次复检均无诊断。 |
 
 构建通过 29 个任务。最终单包 ESM 入口 24.58 KB，派生入口 760 B，CSS 2.16 KB，不含外置依赖和 source map。Demo 的 TypeScript 编译通过。Chrome 实测标题与正文互传、快捷键撤销、切换权限、只读接收更新、光标标签与单人首页，无控制台错误。截图见 [双方编辑](./p1-chrome.png) 和 [右侧只读](./p1-readonly.png)。
+
+## P2 验收依据
+
+2026-12-25，P1 已提交为 `9c17d23`。按 [spec §7](./spec.md#p2-联调与文档) 顺序，P2 七项通过。参考服务与 Playwright 使用 Node 24.18.0，编辑器使用 Node 20.19.0。截图见[真实双窗口联调](./p2-live.png)。
+
+| 项 | 结果与证据 |
+| --- | --- |
+| 1 | 通过。Chrome 打开两个窗口，修改标题和正文，在 HTTP 接口读回。关闭浏览器，正常停止并重启服务，在新浏览器中打开原房间，确认标题和正文恢复。Playwright 同时验证两个独立上下文的断线输入、合并与派生 JSON 经相同 schema 归一化后的一致性。 |
+| 2 | 通过。`dev/collab-server/server.test.mjs` 两个测试覆盖并发提交、重启、非法初始更新和已加载房间。并发请求一个 201、一个 409。Playwright 从浏览器创建副本，重投相同更新收到 409，带非法种子打开已迁移房间仍显示原内容。 |
+| 3 | 通过。同页示例 `/collab` 沿用 P1 的两份独立文档与内存传输，联网模式有单独入口。 |
+| 4 | 通过。`test/collaboration.spec.ts` 共五项通过。包含 XA 与 AZXD、非法初值重试、权限双向切换、正文和标题、工具栏、附件、远端选区、访客聚焦后的广播与双端在线成员。测试同时捕获两个上下文的 console error 和 pageerror。 |
+| 5 | 通过。记录 500 段、5 万汉字、两轮各 20 次输入，见[性能基线](../../performance-issues.md#协同双端输入基线2026-12-25)。 |
+| 6 | 通过。更新 guide/collaboration、intro、api/editor、api/types、api/extensions，浏览器实测指南可打开。同步了功能盘点和测试追踪。 |
+| 7 | 通过。全仓 29 个构建任务、389 条 Vitest 测试、external 检查、demo 生产构建通过，联调页面无控制台错误。React Doctor 增量 74/100，无新增诊断。demo 全量复查 48/100，保留 19 个协同页以外的已有问题。Vite 仍报告大块和已有的动态导入警告。 |
+
+复现联调时先构建工作区，使用 Node 22+ 执行 `corepack pnpm --filter collab-server test`、`PLAYWRIGHT_PORT=5183 PLAYWRIGHT_CHANNEL=chrome corepack pnpm run test:collab`。后者需要本机 Chrome，使用已安装的 Playwright Chromium 时可省略 PLAYWRIGHT_CHANNEL。测试服务的快照保存在已忽略的 `dev/collab-server/.data/e2e`。本机服务仅作单进程联调，生产鉴权、集群持久化与离线页面重载不在本次验收内。

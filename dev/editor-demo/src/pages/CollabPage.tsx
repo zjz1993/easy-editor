@@ -1,4 +1,5 @@
 import {useEffect, useState, type FC} from 'react';
+import {Link} from 'react-router-dom';
 import {CollabEditor} from '@textory/editor-collab';
 import {IntlComponent as intl} from '@textory/editor-common';
 import {createPeer, link} from '../utils/localPeers';
@@ -24,6 +25,7 @@ const CollabPage: FC = () => {
         <div>
           <h1>{intl.get('collab.demo.heading')}</h1>
           <p>{intl.get('collab.demo.hint')}</p>
+          {import.meta.env.DEV && <Link to="/collab/live/demo">{intl.get('collab.live.open')}</Link>}
         </div>
         <label>
           <input type="checkbox" checked={editable} onChange={(e) => setEditable(e.target.checked)} />

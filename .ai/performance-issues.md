@@ -255,3 +255,14 @@ placeholder 同步通过 `dispatch(empty tr)` 触发重绘，开销不小。
 | 2026-08-20 | P1-3 | 扩展组装迁入 `hooks/useEditorExtensions.ts` 并 `useMemo` 化（依赖仅 features 布尔值与真实配置项）；同批完成 root.tsx 第一/二批拆分（layers/、useOnChangePipeline、useSearchReplaceUI、useFeaturesWarning），root.tsx 513 → 236 行 | （未提交） |
 | 2026-08-24 | P1-2 关联（初始加载 flushSync 警告） | `useTiptapWithSync` 的 `lastAppliedContentRef` 初始值改为首渲染 content：初始挂载不再对同一份初始 content 重复 `setContent` 全量重建 doc（该 dispatch 在 commit 的 passive effects 同步 flush 上下文里执行，初始 content 含 React NodeView 时 `ReactNodeViewRenderer` 内部 flushSync 撞上 React 提交上下文，必现 "flushSync was called from inside a lifecycle method" 警告）；同修可选字段 undefined 覆盖 Tiptap 默认 options 的问题（editorProps undefined 构造期崩溃、autofocus undefined 意外自动聚焦） | （未提交） |
 | 2026-12-25 | P1-3 | 删除扩展回填，按权限布尔值订阅。保存复用 doc 快照，无回调时跳过序列化。 | （未提交） |
+
+## 协同双端输入基线（2026-12-25）
+
+`test/collaboration.spec.ts` 中的 large document typing baseline 使用两个独立 Chrome 上下文，经 Vite 开发代理连接本机 Hocuspocus 4.10.0。macOS，Node 24.18.0，500 个段落，每段 100 个汉字。写入数据并确认对端显示 500 段后，在第一段开头连续输入不同的 ASCII 字符。每次从调用 `keyboard.insertText` 前计时，到对端通过浏览器动画帧检查到该字符为止。前两次预热不计，后 20 次按最近秩取分位数。
+
+| 轮次 | P50 | P95 | 最大值 |
+| --- | ---: | ---: | ---: |
+| 首轮 | 26.7 ms | 44.5 ms | 74.5 ms |
+| 第二轮 | 62.6 ms | 88.1 ms | 139.2 ms |
+
+包含 Playwright 调度、浏览器渲染调度和本机传输开销。第二轮与本机构建有时间重叠，不能直接据此判断性能回退。基线不作为硬门槛。复测可在 Node 22+ 下执行 `PLAYWRIGHT_PORT=5183 PLAYWRIGHT_CHANNEL=chrome corepack pnpm run test:collab`，测试服务端口为 12366。

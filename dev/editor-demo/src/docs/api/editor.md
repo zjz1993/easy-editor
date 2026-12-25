@@ -342,4 +342,4 @@ function remapLinkAttr(node) {
 
 ## 协同组件
 
-`@textory/editor-collab` 的 `CollabEditor` 沿用 `EditorRef`。必传 `doc`、`provider`。以 `seedContent`、`seedTitle` 初始化空白文档，组件管理 `extensions`、`content` 和 `title`。参见[协同接入](/docs/guide/collaboration)。
+`@textory/editor-collab` 的 `CollabEditor` 沿用 `EditorRef`。必传 `doc`、`provider`。以 `seedContent`、`seedTitle` 初始化空白文档，组件管理 `extensions`、`content` 和 `title`。参见[协同接入](/docs/guide/collaboration)。联网页面用 `key={room}` 管理会话，在首次同步之前禁止编辑。断线不清空正文，也不触发重复初始化。

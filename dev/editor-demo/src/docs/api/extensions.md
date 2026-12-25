@@ -140,4 +140,4 @@ Markdown 粘贴 / 输入支持。由 `features.markdown` 门控（默认开启�
 
 ## 协同扩展
 
-`@textory/editor-collab` 导出的 `useCollaboration` 提供同步和光标扩展。创建期传给 `Editor`，用 `editorKey` 切换会话。详细用法见[多人协同编辑](/docs/guide/collaboration)。
+`@textory/editor-collab` 导出的 `useCollaboration` 提供同步和光标扩展。创建期传给 `Editor`，用 `editorKey` 切换会话。`buildSeedUpdate` 从编辑器 schema 生成迁移更新。服务端可从 `@textory/editor-collab/derive` 导入 JSON、纯文本和标题派生函数。详细用法见[多人协同编辑](/docs/guide/collaboration)。

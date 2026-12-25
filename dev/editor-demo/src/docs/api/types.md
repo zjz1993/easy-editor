@@ -131,7 +131,7 @@ type FeatureFlags = Partial<Record<FeatureName, boolean>>;
 
 | 类型 | 约定 |
 | --- | --- |
-| `CollabProvider` | 提供 `awareness`、布尔 `synced` 和 `on/off`。监听 synced 与 status，支持布尔或 `{state}` 同步事件。 |
+| `CollabProvider` | 提供 `awareness`、布尔 `synced` 和 `on/off`。监听 synced 与 status，支持布尔或 `{state}` 同步事件。Hocuspocus 4.10 的 awareness 类型可空，接入时必须启用并确认其存在。 |
 | `CollabUser` | 名称 name，可选 avatarUrl 和 color |
 | `UseCollaborationOptions` | 必传 doc、provider。可选 user、field、editable、seedContent、seedTitle、transformContent、onSeedError |
 | `UseCollaborationResult` | extensions、editorKey、canEdit、hasSynced、status、peers、title、pendingTitle 和 applyTitleInput |

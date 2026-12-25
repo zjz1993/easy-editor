@@ -412,6 +412,7 @@ pnpm check:external
 
 当前文档：
 
+- [协同参考服务与联调](./.ai/specs/2026-12-10-collaboration/spec.md#47-参考-server-与-demop2) — Hocuspocus 4.10.0 服务端要求 Node 22+。先按仓库流程构建工作区，启动 `pnpm start:collab` 或运行 Playwright 前再切换到 Node 22+（本地验证用 24.18.0）。编辑器本身仍支持 20.19。
 - [开源接入评估](./.ai/docs/open-source-readiness.md) — 记录功能优先级建议、发布前检查和接入场景。后续每项新功能均按下述 spec 流程开发。
 - [`tiptap-performance-guide.md`](./.ai/tiptap-performance-guide.md) — Tiptap 官方性能指南总结。涉及编辑器组件结构、`useEditor`、`useEditorState`、NodeView、flushSync 等，**改动编辑器相关代码前必读**。
 - [`performance-issues.md`](./.ai/performance-issues.md) — 本仓库已知性能问题清单（按 P0/P1/P2/P3 分级）。改动 Toolbar、`useTiptapWithSync`、`root.tsx`、OutlineView 等组件前先查这份清单，避免与既有问题冲突。修复完一项后，请把对应 `[ ]` 改成 `[x]` 并在文末「修复记录」表格补一行。

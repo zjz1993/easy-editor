@@ -1,0 +1,16 @@
+{
+  "name": "collab-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "test": "node --test server.test.mjs"
+  },
+  "devDependencies": {
+    "@hocuspocus/server": "4.10.0",
+    "@textory/editor-collab": "workspace:^",
+    "yjs": "^13.6.32",
+    "y-protocols": "^1.0.7"
+  }
+}

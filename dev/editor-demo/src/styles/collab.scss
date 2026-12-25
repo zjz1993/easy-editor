@@ -44,3 +44,53 @@
     }
   }
 }
+
+.collab-live {
+  > header,
+  &__editor {
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  header input:not([type='checkbox']),
+  header button {
+    padding: 7px 10px;
+    border: 1px solid c.$border-color;
+    border-radius: 6px;
+    color: c.$primary-black;
+    background: c.$primary-white;
+    font: inherit;
+  }
+  header input:not([type='checkbox']) {
+    width: 120px;
+  }
+  header button:enabled {
+    cursor: pointer;
+  }
+  header button:enabled:hover {
+    border-color: c.$primary-color;
+  }
+  header button:disabled {
+    color: c.$primary-grey;
+  }
+  header a {
+    color: c.$primary-color;
+    font-size: 14px;
+  }
+  &__editor {
+    background: c.$primary-white;
+    border: 1px solid c.$border-color;
+    border-radius: 10px;
+    .textory {
+      height: max(420px, calc(100vh - 290px));
+    }
+  }
+}

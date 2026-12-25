@@ -33,6 +33,7 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
+    "@hocuspocus/provider": "4.10.0",
     "@eslint/js": "^9.13.0",
     "@tiptap/core": "^3.35.2",
     "@types/react": "^18.3.12",
