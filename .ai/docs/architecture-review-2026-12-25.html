@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>架构评审 — Textory（easy-editor-main）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+    </script>
+    <style>
+      .seam { stroke-dasharray: 4 4; }
+      .leak { stroke: #dc2626; }
+      .deep { background: linear-gradient(135deg, #0f172a, #1e293b); }
+      .diagram { min-height: 320px; }
+      .band { border-left-width: 4px; }
+      code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .ev li { margin-bottom: 2px; }
+      a.anchor { position: relative; top: -16px; }
+    </style>
+  </head>
+  <body class="bg-stone-50 text-slate-900 font-sans">
+    <main class="max-w-6xl mx-auto px-6 py-12 space-y-14">
+
+      <!-- ───────────────────────── Header ───────────────────────── -->
+      <header class="space-y-4">
+        <p class="text-xs uppercase tracking-wider text-slate-500">Architecture review</p>
+        <h1 class="font-serif text-4xl">Textory（easy-editor-main）· 新人认知成本评审</h1>
+        <p class="text-slate-600">2026-12-25 · 路径均相对仓库根目录 · 结论来自静态阅读源码，未运行构建、测试或浏览器；唯一按推断标注的运行时结论在 C1 里单列</p>
+        <p class="text-xs text-slate-500">本页的样式与图表从 CDN 加载（Tailwind、Mermaid），需要联网才能正常显示；离线打开时文字可读，但两张流程图不渲染。行号对应评审当天的代码，日后动手前请重新核对。</p>
+        <div class="flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-600 border border-slate-200 rounded-lg bg-white px-4 py-3">
+          <span class="inline-flex items-center gap-2"><span class="inline-block w-5 h-3 border-2 border-slate-700"></span>实线框 = 模块（module）</span>
+          <span class="inline-flex items-center gap-2"><span class="inline-block w-5 border-t-2 border-dashed border-slate-500"></span>虚线 = 接缝（seam）</span>
+          <span class="inline-flex items-center gap-2"><span class="inline-block w-5 border-t-2 border-red-600"></span>红色 = 跨接缝的泄漏</span>
+          <span class="inline-block w-5 h-3 deep rounded-sm"></span><span class="-ml-4">深色粗框 = 深模块（deep）</span>
+        </div>
+        <div class="text-xs text-slate-500 leading-relaxed">
+          用词固定：模块 module · 接口 interface（调用方必须知道的一切，不只是类型签名）· 实现 implementation · 深 / 浅 deep / shallow · 接缝 seam · 适配器 adapter · 杠杆 leverage（调用方少学多用）· 局部性 locality（改动、bug、知识集中在一处）。
+          判据：删除测试 —— 想象删掉一个模块，复杂度消失说明它只是透传，复杂度散落到 N 个调用方说明它在承重。
+        </div>
+      </header>
+
+      <!-- ─────────────────── 0. 认知成本总览 ─────────────────── -->
+      <section id="overview" class="space-y-6">
+        <h2 class="font-serif text-2xl border-b border-slate-300 pb-2">0 · 认知成本总览</h2>
+
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="rounded-lg border border-slate-200 bg-white p-4">
+            <p class="text-xs uppercase tracking-wider text-slate-500">代码体量</p>
+            <p class="font-serif text-3xl mt-1">29 个包</p>
+            <ul class="text-sm text-slate-600 mt-2 space-y-1">
+              <li>非测试 TS/TSX <strong>27,434</strong> 行</li>
+              <li>SCSS <strong>4,131</strong> 行 · 单测 <strong>5,238</strong> 行（48 个文件）</li>
+              <li>5 个包零单测：<code>editor-context</code>、<code>extension-file</code>、<code>extension-video</code>、<code>extension-drag-handle</code>、<code>editor-style</code></li>
+              <li>行覆盖率约 <strong>41%</strong>，门槛写的是 80%（<code>pnpm test:coverage</code> 按设计失败）</li>
+            </ul>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white p-4">
+            <p class="text-xs uppercase tracking-wider text-slate-500">动代码前的必读</p>
+            <p class="font-serif text-3xl mt-1">≈ 3,000 行</p>
+            <ul class="text-sm text-slate-600 mt-2 space-y-1">
+              <li>AGENTS.md 424 + CLAUDE.md 410（两份只差 26 行）</li>
+              <li>spec 流程 + 模板 122</li>
+              <li>条件必读（性能 / standalone / drag-handle / 测试清单）760</li>
+              <li>协同一个需求的 spec + tasks + 验收 1,278</li>
+            </ul>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-white p-4">
+            <p class="text-xs uppercase tracking-wider text-slate-500">最贵的三件事</p>
+            <ul class="text-sm mt-2 space-y-2">
+              <li><strong>上传</strong>：一个动作跨 5 个包，粘贴走一条藏在 ProseMirror <code>editorProps</code> 里的 ref 通路</li>
+              <li><strong>节点名</strong>：同一个节点三套名字，<code>BLOCK_TYPES</code> 有 3 个值对不上 schema，且已登记 4 个月</li>
+              <li><strong>文档</strong>：手册与代码有 10 余处矛盾，读了两份手册还得自己判断哪份是真的</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 必读体量 -->
+        <div class="rounded-lg border border-slate-200 bg-white p-5">
+          <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">第一次改代码前要读的流程文档（行）</p>
+          <div class="space-y-2 text-sm">
+            <div class="flex items-center gap-3"><span class="w-56 text-slate-600">AGENTS.md</span><div class="h-5 bg-slate-700" style="width: 29%"></div><span class="mono text-xs">424</span></div>
+            <div class="flex items-center gap-3"><span class="w-56 text-slate-600">CLAUDE.md（与上重复，已漂移）</span><div class="h-5 bg-red-300 border border-red-500" style="width: 28.5%"></div><span class="mono text-xs">410</span></div>
+            <div class="flex items-center gap-3"><span class="w-56 text-slate-600">spec-workflow + TEMPLATE</span><div class="h-5 bg-slate-500" style="width: 8.5%"></div><span class="mono text-xs">122</span></div>
+            <div class="flex items-center gap-3"><span class="w-56 text-slate-600">条件必读 5 份</span><div class="h-5 bg-amber-400" style="width: 52.8%"></div><span class="mono text-xs">760</span></div>
+            <div class="flex items-center gap-3"><span class="w-56 text-slate-600">协同 spec 簇</span><div class="h-5 bg-amber-400" style="width: 88.8%"></div><span class="mono text-xs">1,278</span></div>
+          </div>
+        </div>
+
+        <!-- 追一个动作的成本 -->
+        <div class="rounded-lg border border-slate-200 bg-white p-5 overflow-x-auto">
+          <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">追一个用户动作，要打开多少文件</p>
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs uppercase tracking-wider text-slate-500"><th class="py-1 pr-4">动作</th><th class="py-1 pr-4">文件 / 包</th><th class="py-1 pr-4">新人必须先知道的事</th><th class="py-1">见</th></tr></thead>
+            <tbody class="align-top">
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">点一下「加粗」</td><td class="py-2 pr-4 mono text-xs">7 / 1</td><td class="py-2 pr-4"><code>disabled</code>、<code>intlStr</code>、<code>type</code> 是 <code>cloneElement</code> 在渲染时注入的，JSX 里看不见；<code>editor</code> 同时走 prop 和两个 context</td><td class="py-2"><a class="text-emerald-700 underline" href="#c2">C2</a></td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">工具栏插入图片</td><td class="py-2 pr-4 mono text-xs">9 / 5</td><td class="py-2 pr-4">「插占位节点、回填 URL」的业务逻辑在工具栏包里；URL 被包成 <code>{data: url}</code> 再拆开</td><td class="py-2"><a class="text-emerald-700 underline" href="#c1">C1</a></td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">粘贴一张图</td><td class="py-2 pr-4 mono text-xs">2 条通路 · ≥8 / 5</td><td class="py-2 pr-4">两个 paste 处理器并存；一条要找到挂在工具栏里的 rc-upload 实例并调它的内部方法</td><td class="py-2"><a class="text-emerald-700 underline" href="#c1">C1</a></td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">判断「现在是不是协同」</td><td class="py-2 pr-4 mono text-xs">5 处 · 2 个字符串</td><td class="py-2 pr-4">靠 <code>ext.name === 'textoryCollab'</code> / <code>'collaboration'</code> 嗅探，派生出 3 个名字相近的布尔量</td><td class="py-2"><a class="text-amber-700 underline" href="#c5">C5</a></td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">找一个节点的真名</td><td class="py-2 pr-4 mono text-xs">3 套名字</td><td class="py-2 pr-4">常量值、文件名、schema 实际名各不相同；无序列表在 schema 里有两个节点类型</td><td class="py-2"><a class="text-emerald-700 underline" href="#c3">C3</a></td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">给某个按钮改文案</td><td class="py-2 pr-4 mono text-xs">2 套做法</td><td class="py-2 pr-4">约 230 个 intl key 有 4 种命名风格；同一工具栏里有的按钮走 intl，有的直接写中文</td><td class="py-2"><a class="text-emerald-700 underline" href="#c2">C2</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 分区评分 -->
+        <div class="rounded-lg border border-slate-200 bg-white p-5 overflow-x-auto">
+          <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">分区评分（理解成本）</p>
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs uppercase tracking-wider text-slate-500"><th class="py-1 pr-4">区域</th><th class="py-1 pr-4 w-24">成本</th><th class="py-1">一句话原因</th></tr></thead>
+            <tbody class="align-top">
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">上传（image / video / file / upload / 工具栏按钮）</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">高</span></td><td class="py-2">没有归口模块；5 个包各持一角，靠 ref 和 rc-upload 内部 API 缝合</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">节点命名 / 列表 / 导出</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">高</span></td><td>三套名字 + 改名桥接表；常量自称事实源但不对</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">文档与流程</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs">高</span></td><td>两份手册、状态互相矛盾、外部技能是硬性流程的一部分</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">工具栏</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">中</span></td><td>结构规整但层数多、手抄多、隐式 props 多</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">基础包（common / context / utils / common-ui）</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">中</span></td><td>名字与内容不符、方向倒置、转发层与死文件并存</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">包结构与构建</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">中</span></td><td>26 份相同配置、29 份手抄依赖声明、3 个目录名与包名不一致</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4"><code>&lt;Editor&gt;</code> 组装（root / hooks / 协同接入）</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs">中</span></td><td>注释写得好，但模式、标题、feature 默认值各有多处副本</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">协同（editor-collab）</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">低</span></td><td>最新、最集中：一个 <code>Session</code> 外部 store；注释里的「Q25 / Q31」要回查 spec</td></tr>
+              <tr class="border-t border-slate-200"><td class="py-2 pr-4">standalone 的编辑器桥接（create / container / adapter）</td><td class="py-2 pr-4"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs">低</span></td><td>职责清楚；只有只读渲染那一半有重复实现</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm text-slate-600">总评：这个仓库的难点不在算法，而在<strong>同一个事实有多个副本</strong>。功能本身大多能一句话说清，但每个事实（节点叫什么、是不是协同、标题是什么、上传怎么走、哪个手册是真的）都散在 3 到 5 处，新人的时间主要花在「确认哪一处是真的」。下面 9 个候选都按同一个办法收敛：让一个事实只留一个深模块。</p>
+      </section>
+
+      <!-- ─────────────────── 1. 上传 ─────────────────── -->
+      <section id="candidates" class="space-y-10">
+        <h2 class="font-serif text-2xl border-b border-slate-300 pb-2">1 · 候选清单</h2>
+
+        <article id="c1" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C1 · 上传没有归口模块</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/editor-main/src/root.tsx:50-52, 92-96 · packages/editor-common/src/components/Upload/index.tsx:110, 178 ·
+            packages/extension-upload/src/plugin/pasteDrop.ts:6-19, 44-91 · packages/editor-toolbar/src/utils/{mediaUpload,makeCustomRequest}.ts ·
+            packages/editor-toolbar/src/components/InsertGroupButton/index.tsx:65-105 · packages/extension-image/src/{Attachment,pasteImages}.ts ·
+            packages/editor-context/src/types/{prosemirror.ts:391-399, ImgUploader.ts, imageProps.ts}
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before · 粘贴一张图</p>
+              <pre class="mermaid">
+flowchart TB
+  P["粘贴 / 拖拽"] --> PD["pasteDrop.ts · extension-upload"]
+  PD -. someProp imgUploader .-> R["3 × useRef&lt;any&gt; · root.tsx"]
+  R -. ref uploadRef .-> U["&lt;Upload&gt; · editor-common"]
+  U --> RC["rc-upload 内部实例"]
+  PD == 调用内部方法 ==> RC
+  M["插入菜单 · editor-toolbar"] --> U
+  RC --> A["makeCustomRequest · editor-toolbar"]
+  A -->|onImageUpload| H["宿主应用"]
+  H -->|onSuccess data url| L["mediaUpload · editor-toolbar"]
+  L -->|setImage updateImageByUploadKey| N["extension-image"]
+  P --> Q["pasteImages.ts · 第二条通路"]
+  Q -. 直接调 onImageUpload .-> H
+  linkStyle 1,2,4,11 stroke:#dc2626,stroke-width:2px;
+              </pre>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">After · 一个深模块</p>
+              <div class="flex gap-3 items-stretch flex-1">
+                <div class="flex flex-col gap-3 justify-center w-36 shrink-0">
+                  <div class="border-2 border-slate-700 rounded px-2 py-2 text-xs text-center">工具栏按钮<br/><span class="text-slate-500">选文件</span></div>
+                  <div class="border-2 border-slate-700 rounded px-2 py-2 text-xs text-center">粘贴 / 拖拽<br/><span class="text-slate-500">得到文件列表</span></div>
+                </div>
+                <div class="flex items-center text-slate-400 text-lg px-1">→</div>
+                <div class="deep text-white rounded-lg p-4 flex-1">
+                  <p class="text-xs uppercase tracking-wider">上传模块</p>
+                  <p class="text-[11px] text-slate-400 mb-3">extension-upload · 一个入口，一个进度状态</p>
+                  <div class="space-y-1 text-xs text-slate-300">
+                    <p class="border border-slate-600 rounded px-2 py-1">格式 / 大小校验</p>
+                    <p class="border border-slate-600 rounded px-2 py-1">插入占位节点 · 回填 / 失败</p>
+                    <p class="border border-slate-600 rounded px-2 py-1">粘贴 / 拖拽分发</p>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-3">↳ 适配器：宿主的 <span class="mono">onImageUpload</span> 等，一份调用约定</p>
+                </div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">工具栏没挂载、菜单没打开，都不再影响粘贴上传。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 上传的接口宽度约等于它的实现：5 个包各持一角，而真正的控制流藏在三个 <code>any</code> 类型的 ref 里。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>root.tsx:50-52</code> 建 <code>imgUploader / fileUploader / videoUploader</code> 三个 <code>useRef&lt;any&gt;()</code>，<code>:92-96</code> 当作 ProseMirror <code>editorProps</code> 传进视图；<code>editor-context/src/types/prosemirror.ts:391-399</code> 用模块增强给这个夹带「补类型」，<code>ImgUploader.ts</code> 是三个一模一样的 <code>{current: any}</code>。</li>
+                <li>工具栏里的 <code>&lt;Upload&gt;</code> 用 <code>editor.view.someProp(uploaderKey)</code> 取到 ref 并把 rc-upload 实例挂上去（<code>Upload/index.tsx:110, 178</code>）。</li>
+                <li>粘贴插件再用 <code>view.someProp('imgUploader')</code> 取回，调用 <code>uploader.uploader.uploadFiles(files)</code> 并读 <code>current.props.disabled</code> —— 都是 rc-upload 的内部结构（<code>pasteDrop.ts:17-19, 64, 70</code>）。</li>
+                <li>「插占位节点、按 uploadKey 回填」这段文档逻辑在<strong>工具栏包</strong>：<code>editor-toolbar/src/utils/mediaUpload.ts:47, 32</code>。</li>
+                <li>用户返回的 URL 被包成 <code>{data: url}</code>（<code>makeCustomRequest.ts:55, 61</code>）再由 <code>mediaUpload.ts:61-62</code> 拆开。</li>
+                <li>图片粘贴有<strong>两条</strong>通路：<code>extension-image/src/Attachment.ts:20-28</code> 的 <code>pasteImages</code>，和 <code>pasteDrop.ts</code>；谁先命中取决于插件优先级。</li>
+                <li>「返回 URL 或回调」这一份约定有 4 个适配器：<code>makeCustomRequest</code>、<code>pasteImages.ts:11</code>、<code>extension-import-word/src/converter.ts:59</code>、<code>VideoView.tsx:205</code>。</li>
+                <li>公开类型 <code>IImageProps.onImagePaste</code>（<code>imageProps.ts:69</code>）全仓没有调用方；<code>IUploadProps</code> 里约一半字段没人读。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">把上传做成 <code>extension-upload</code> 里的一个深模块：校验、占位节点、进度、回填、粘贴 / 拖拽分发都收进去，工具栏按钮只剩「选文件」。删除 ref 夹带、<code>editorProps</code> 增强、<code>editor-common/Upload</code> 这层壳，上传约定只留一个适配器。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：上传 bug 集中在一个包</li>
+                <li>杠杆：点击、粘贴、拖拽共用一个入口</li>
+                <li>测试直接打接口，不必挂载工具栏</li>
+                <li>删 3 个 <code>any</code> 类型 + 1 处模块增强</li>
+              </ul>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">待运行验证</p>
+              <p class="text-sm text-slate-700"><code>InsertGroupButton</code> 的 <code>&lt;Upload&gt;</code> 渲染在下拉弹层里，<code>DropdownPanel</code> 没设 <code>forceRender</code>。按 rc-trigger 的默认行为推断，<strong>用户第一次打开「插入」菜单之前，粘贴上传不会生效</strong>；现有 e2e 没有覆盖粘贴上传。这条我没有跑浏览器确认，但正是这种「功能是否可用取决于某个隐藏 UI 是否挂载」的依赖说明了问题。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- C3 -->
+        <article id="c3" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C3 · 节点名有三套，常量还不对</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/editor-utils/src/constants.ts:21-754 · packages/editor-main/src/hooks/useEditorExtensions.ts:85-92, 101-102, 130-136 ·
+            packages/editor-main/src/BulletList/* · packages/extension-markdown/src/{mapParsedMarkdown.ts:15-21, listParser.ts} ·
+            packages/extension-markdown/src/mapParsedMarkdown.ts · .ai/known-debts.md:6-26
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before · 同一个节点，三列名字</p>
+              <table class="w-full text-xs">
+                <thead><tr class="text-left text-slate-500"><th class="py-1 pr-2">BLOCK_TYPES 值</th><th class="py-1 pr-2">文件 / 类</th><th class="py-1">schema 里实际的</th></tr></thead>
+                <tbody class="mono">
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">UL 'unorderedList'</td><td class="py-1.5 pr-2">BulletList/<br/>bullet-list.ts</td><td class="py-1.5 text-red-700">unorderedList + bulletList</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">LI 'list_item'</td><td class="py-1.5 pr-2">ListItem</td><td class="py-1.5 text-red-700">list_item + listItem</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">QUOTE 'quote'</td><td class="py-1.5 pr-2">StarterKit</td><td class="py-1.5 text-red-700">blockquote</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">TR 'table_row'</td><td class="py-1.5 pr-2">TableRow</td><td class="py-1.5 text-red-700">tableRow</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">TD 'table_cell'</td><td class="py-1.5 pr-2">TableCell</td><td class="py-1.5 text-red-700">tableCell</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">MARK_TYPES.U 'underlined'</td><td class="py-1.5 pr-2">Underline</td><td class="py-1.5 text-red-700">underline</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-2">HR 'divider'</td><td class="py-1.5 pr-2">HorizontalRule</td><td class="py-1.5">divider（注册时改名）</td></tr>
+                </tbody>
+              </table>
+              <p class="text-xs text-slate-500 mt-3">29 个 BLOCK 键有 9 个零引用 · 13 个 MARK 键只有 2 个在用 · TL 与 TABLE 同值 · <code>KeyCode</code> 对象 623 行占满常量文件的 80%，生产代码零引用 · markdown 粘贴靠一张 <code>NODE_RENAMES</code> 改名表桥接</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">After · 一张名录</p>
+              <div class="deep text-white rounded-lg p-4 flex-1">
+                <p class="text-xs uppercase tracking-wider">schema 名录</p>
+                <p class="text-[11px] text-slate-400 mb-3">唯一事实源 · 一个节点一个名字</p>
+                <table class="w-full text-xs mono text-slate-200">
+                  <tr><td class="py-1 pr-2">paragraph</td><td class="text-slate-500">heading</td><td class="text-slate-500">blockquote</td></tr>
+                  <tr><td class="py-1 pr-2">divider</td><td class="text-slate-500">table / tableRow / tableCell</td></tr>
+                  <tr><td class="py-1 pr-2">bulletList</td><td class="text-slate-500">orderedList</td><td class="text-slate-500">checkList</td></tr>
+                  <tr><td class="py-1 pr-2">image · video · file · codeBlock</td></tr>
+                </table>
+                <p class="text-[11px] text-slate-400 mt-4"> KeyCode 单独成文件 · 列表节点一个家 · 改名表消失</p>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">导出转换器、markdown 解析、工具栏按钮都读同一张表。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— AGENTS.md 把 <code>BLOCK_TYPES</code> 定为事实源，但它描述的是一个旧产品的 schema，而真实节点名要在三个地方拼出来。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>已知错值登记在 <code>.ai/known-debts.md</code>（2026-08-18），至今未修：QUOTE、TR、MARK U；<strong>TD 也是错的但没登记</strong>。</li>
+                <li>后果已可见：<code>TextBubbleMenu/HeadingDropdown.tsx:44, 49</code> 用 <code>isActive(BLOCK_TYPES.QUOTE)</code>（恒为 false），而 <code>HeaderButton/index.tsx:19, 22</code> 用字面量 <code>'blockquote'</code>（正确）。同一个仓库两处写法，一对一错。</li>
+                <li>官方列表没关：<code>useEditorExtensions.ts:85-92</code> 只关了 bold / codeBlock / underline / link / horizontalRule，自定义列表是在 <code>:130-136</code> 改名注册的 —— 于是 <code>bulletList</code> 与 <code>unorderedList</code>、<code>listItem</code> 与 <code>list_item</code> 同时在 schema 里，靠 <code>mapParsedMarkdown.ts:15-21</code> 的 <code>NODE_RENAMES</code> 来回翻译。</li>
+                <li><code>useEditorExtensions.ts:134</code> 的 <code>content</code> 表达式写着 <code>listItem</code>、<code>checklistItem</code>（都不存在），且这个选项在 <code>bullet-list.ts:63-65</code> 里根本没被读取。</li>
+                <li>自定义列表散在三处：<code>editor-main/src/BulletList/</code>（无序）、<code>extension-task-item</code>（任务）、StarterKit（有序）；同目录的 <code>text-style.ts</code> 是 Tiptap TextStyle 的死副本，只为取 <code>.name</code>。</li>
+                <li>9 个零引用的 BLOCK 键（mention、annotation、embed、upload_error…）和 11 个零引用的 MARK 键是从旧产品带来的。</li>
+                <li><code>constants.ts:21-643</code> 的 <code>KeyCode</code> 对象（623 行，含两个只被自己引用的辅助函数）只被 <code>editor-common</code> 转发一次，没有任何生产代码读取；<code>Switch/keycode.ts</code> 是它的第二份拷贝，只用到 LEFT、RIGHT。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">让常量文件只描述真实 schema：要么把 3 个错值改回实际名，要么在注册时统一改名（known-debts 已列出这两个选项，需要单独评估存量数据）；删掉零引用键、重复键、未读取的 <code>content</code> 选项；<code>KeyCode</code> 搬出常量文件；列表节点收进一个包。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：节点名只有一处定义</li>
+                <li>可 grep：一个节点一个名字</li>
+                <li>关掉一笔登记 4 个月的债</li>
+                <li>约 700 行常量离开必读路径</li>
+              </ul>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">风险</p>
+              <p class="text-sm text-slate-700">改名会影响 HTML 序列化和存量文档识别 —— 这是需要你拍板的产品决定，不是纯重构。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- C2 -->
+        <article id="c2" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C2 · 工具栏：四层包装，props 在渲染时注入</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/editor-toolbar/src/toolbar.tsx:57-78, 82-94, 95-263 · components/ToolbarItem/{Bold,Italic,Strike,Underline,Undo,Redo,ToolBarItem,ToolbarButton}.tsx ·
+            components/ToolbarItemButtonWrapper/index.tsx · components/{ListButton,IndentButton}/index.tsx · context/toolbarContext.ts · utils/index.ts:9-25 ·
+            components/{ImageButton,VideoButton,FileButton,CodeButton,DividerButton,TableButton} · index.ts
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 点一下「加粗」穿过的层</p>
+              <div class="space-y-1.5 text-xs">
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2">toolbar.tsx <span class="text-slate-500">menuArray · cloneElement 注入 disabled / intlStr / type</span></div>
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2">Bold.tsx <span class="text-slate-500">Italic / Strike / Underline 是手抄（与 Bold 只差 7–12 行）</span></div>
+                <div class="band border-slate-500 bg-slate-50 rounded px-3 py-2">ToolbarItemButtonWrapper <span class="text-slate-500">取 intl 文案</span></div>
+                <div class="band border-slate-500 bg-slate-50 rounded px-3 py-2">Tooltip <span class="text-slate-500">editor-common-ui</span></div>
+                <div class="band border-slate-500 bg-slate-50 rounded px-3 py-2">ToolBarItem <span class="text-slate-500">&lt;div class="textory-toolbar__item"&gt; · prop 写作 onclick</span></div>
+                <div class="band border-slate-500 bg-slate-50 rounded px-3 py-2">Button <span class="text-slate-500">&lt;button&gt;</span></div>
+                <div class="band border-red-600 bg-red-50 rounded px-3 py-2 text-red-800">utils/index.ts · setTextSelectionAfterChange <span class="text-red-700">名字承诺「恢复选区」，函数体只有 fun?.()</span></div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 一张表 + 一个按钮模块</p>
+              <div class="border-2 border-slate-700 rounded px-3 py-2 text-xs mb-3">
+                <p class="uppercase tracking-wider text-slate-500">工具栏条目表</p>
+                <table class="w-full mono mt-1 text-slate-700">
+                  <tr class="text-slate-400"><td>key</td><td>icon</td><td>intl key</td><td>命令</td><td>可用 / 激活</td></tr>
+                  <tr><td>bold</td><td>icon-bold</td><td>toolbar.bold</td><td>toggleBold</td><td>canBold</td></tr>
+                  <tr><td>italic</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+                  <tr><td>undo</td><td>…</td><td>…</td><td>…</td><td>canUndo</td></tr>
+                </table>
+              </div>
+              <div class="deep text-white rounded-lg px-4 py-3 text-xs flex-1">
+                <p class="uppercase tracking-wider">ToolbarButton</p>
+                <p class="text-slate-400">Tooltip + &lt;button&gt; + 图标 · 溢出进「更多」菜单也走同一行</p>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">身份写在表里，不再靠 <code>type: item.key</code> 在运行时告诉 <code>&lt;ListButton /&gt;</code> 它是有序还是无序。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 每个按钮都是浅模块：读它要知道 4 层包装、3 个数据通道和一套 JSX 里看不到的注入约定。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>Bold / Italic / Strike / Underline 四份手抄（归一化后两两只差 7–12 行，共约 160 行）；Undo 与 Redo 只差 4 行。已经存在的通用 <code>ToolbarButton.tsx</code> 没人用。</li>
+                <li>两个取色器（Text / Highlight）4 个文件约 200 行，其中约 170 行近似重复；表格气泡菜单里还有第三个手写取色器。</li>
+                <li><code>toolbar.tsx:164-172</code> 两个 <code>&lt;ListButton /&gt;</code> 靠 <code>type: item.key</code> 区分有序 / 无序；<code>ListButton</code>、<code>IndentButton</code> 的 props 都是 <code>any</code>。</li>
+                <li><code>editor</code> 三路到达：prop、<code>ToolbarContext</code>、<code>@textory/context</code>。<code>ToolbarContext</code> 里的 <code>view</code>、<code>value</code> 零消费者，<code>dispatch</code> 只有已不渲染的 <code>DividerButton</code> 在用。</li>
+                <li>包对外导出全部按钮，但只有 <code>EditorToolbar</code> 和 <code>LinkPanelPopup</code> 被外部用到；6 个按钮（Image / Video / File / Code / Divider / Table）默认工具栏已不渲染，其逻辑在 <code>InsertGroupButton:65-105</code> 又内联了一遍。</li>
+                <li>intl key 四种风格并存（<code>toolbar.undo</code> / <code>bold</code> / <code>tool.link</code> / <code>indent-inc</code>）；<code>ImageButton:31, 42, 49</code>、<code>InsertGroupButton:69, 83</code>、<code>ExportButton:34</code> 仍直接写中文，与 AGENTS.md 的 intl 规则相悖。</li>
+                <li>小毛病：<code>ListButton:6</code> 的 <code>'..//ToolbarItemButtonWrapper'</code>；<code>ImageButton:3</code> 的非相对路径 <code>'src/types/index.ts'</code>；<code>layers/index.tsx</code> 里 <code>BubbleLayer</code> 实际是表格气泡菜单。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">用一张声明式的条目表描述工具栏（键、图标、文案 key、命令、可用与激活条件），由一个通用按钮模块渲染；删掉六份手抄、Wrapper / ToolBarItem 两层和空转的 <code>setTextSelectionAfterChange</code>；不再对外导出内部按钮。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>接口收窄成一种条目类型</li>
+                <li>局部性：按钮的问题改一行表</li>
+                <li>props 回到 JSX，类型可查</li>
+                <li>工具栏与 common-ui 一带约 650–700 行近似重复代码可去掉大半</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- C4 docs -->
+        <article id="c4" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C4 · 两份手册已漂移，状态文档与代码矛盾</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            AGENTS.md · CLAUDE.md · .ai/known-debts.md · .ai/test-backlog.md:3 · .ai/specs/2026-12-10-collaboration/{spec.md:4, tasks.md} ·
+            tsconfig.json:23 · vitest.config.ts:53-59 · package.json:23 · babel.config.js · scripts/mergeCss.js · tsconfig.tsbuildinfo
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 新人被告知的事 vs 实际</p>
+              <table class="w-full text-xs">
+                <thead><tr class="text-left text-slate-500"><th class="py-1 pr-3">文档说</th><th class="py-1">实际</th></tr></thead>
+                <tbody class="align-top">
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">「TypeScript 全量严格模式」</td><td class="py-1.5 text-red-700 mono">tsconfig.json:23 "strict": false</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">17 个扩展包</td><td class="py-1.5 text-red-700">20 个；另缺 editor-collab</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">「当前 external 配置」</td><td class="py-1.5 text-red-700">少 7 项（yjs / docx / jszip …）</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">每个包都有 clean / dev / build</td><td class="py-1.5 text-red-700">@textory/styles 没有 dev</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">所有可见文案走 intl</td><td class="py-1.5 text-red-700">工具栏、搜索替换等仍有硬编码中文</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">覆盖率门槛 80% 已启用</td><td class="py-1.5 text-red-700">实际约 41%，命令按设计失败</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">协同 spec：P3 尚未开始</td><td class="py-1.5 text-red-700">tasks.md 里 P3 全部「通过」</td></tr>
+                  <tr class="border-t border-slate-200"><td class="py-1.5 pr-3">root.tsx 注释：按需加载 mammoth</td><td class="py-1.5 text-red-700">mammoth 已被自研解析器替换；index.ts 又静态再导出了它</td></tr>
+                </tbody>
+              </table>
+              <p class="text-xs text-slate-500 mt-3">另有：CLAUDE.md 是 AGENTS.md 的旧分叉（少 12 个包、少 Node 22 说明）· Node 版本在五份文档里出现三档 · <code>deploy:forum</code> 写死个人机器路径 · 被跟踪的孤儿文件 <code>babel.config.js</code>、<code>scripts/mergeCss.js</code>、<code>tsconfig.tsbuildinfo</code> · 强制流程依赖仓库外的 <code>react-doctor</code>、<code>grill-with-docs</code></p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 一个事实源</p>
+              <div class="deep text-white rounded-lg p-4">
+                <p class="text-xs uppercase tracking-wider">AGENTS.md</p>
+                <p class="text-[11px] text-slate-400">只写规则与「为什么」· 约 250 行</p>
+              </div>
+              <div class="text-center text-slate-400 my-1">↑</div>
+              <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
+                <div class="border border-slate-300 rounded px-2 py-2">CLAUDE.md<br/><span class="text-slate-500">一行指向 AGENTS.md</span></div>
+                <div class="border border-slate-300 rounded px-2 py-2">可生成的事实<br/><span class="text-slate-500">包清单 / external / 脚本 · 脚本校验</span></div>
+                <div class="border border-slate-300 rounded px-2 py-2">specs 归档<br/><span class="text-slate-500">完成的移入 archive，状态自动可信</span></div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">必读从约 3,000 行降到 800 行以内，且没有第二条真相。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 指南本身是最大的单一认知负担，而且其中约十条陈述是错的，新人要靠读代码来反向校正手册。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>AGENTS.md</code> 424 行、<code>CLAUDE.md</code> 410 行，diff 只差 26 行，却要各维护一遍；已经漂移。</li>
+                <li><code>.ai/specs/2026-09-29-slash-command/spec.md:17</code> 引用了不存在的包 <code>@textory/editor-style</code>。</li>
+                <li>两份 spec 标「draft」但功能已上线（toolbar-insert-menu、slash-command）。</li>
+                <li><code>root.tsx:40</code> 的注释说动态加载是为了「把 mammoth 留在主包外」，但 <code>editor-main/src/index.ts:9</code> 把同一个包静态再导出了，动态加载没有收益。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">只留一份手册，另一份改成一行指针；凡是能从代码得出的事实（包清单、external 列表、脚本）不再手写进文档，改为脚本生成或校验；规则要么变成可检查的（开 strict，或删掉这句），要么删掉；修完或关闭 known-debts；完成的 spec 归档；删除孤儿文件。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：规则只有一处</li>
+                <li>杠杆：可生成的事实不会再过期</li>
+                <li>必读量减半以上</li>
+                <li>明天之前就能做完</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- C5 -->
+        <article id="c5" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C5 · <code>&lt;Editor&gt;</code> 的模式、标题、feature 默认值都有多个副本</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/editor-main/src/{root.tsx:89, 106-111, 129-151, 199-207, hooks/useTiptapWithSync.ts:90, hooks/useEditorExtensions.ts:53-75, 96, const/index.ts:41-49} ·
+            packages/editor-context/src/features.ts · packages/editor-collab/src/session.ts:37-38 · packages/editor-toolbar/src/types/index.ts:15-21 ·
+            packages/editor-main/src/extension/DocMeta/index.ts
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-2">Before · 「是不是协同」怎么得出</p>
+              <pre class="mermaid">
+flowchart LR
+  S["session.ts · editor-collab&lt;br/&gt;注册扩展 name: textoryCollab"]
+  A["root.tsx:89&lt;br/&gt;isCollaborative"] -. 嗅探 collaboration .-> T["@tiptap/extension-collaboration"]
+  A2["root.tsx:106&lt;br/&gt;hasSharedTitle"] -. 嗅探 textoryCollab .-> S
+  B["useTiptapWithSync.ts:90&lt;br/&gt;ownsPermission"] -. 嗅探 textoryCollab .-> S
+  C["useEditorExtensions.ts:67, 96&lt;br/&gt;isCollaborative · UniqueID 替换"] -. 两个字符串各判一次 .-> S
+  linkStyle 0,1,2,3 stroke:#dc2626,stroke-width:2px;
+              </pre>
+              <p class="text-xs text-slate-500">标题还有三份副本：<code>title</code> prop、<code>titleContentRef</code>、<code>editor.storage.docMeta.title</code>；<code>getData()</code> 读 ref，<code>export()</code> 读 storage 再退回 prop。feature 默认值两处：<code>DEFAULT_PROPS.features</code> 说 <code>importWord: true</code>，hook 里的兜底写 <code>?? false</code>。</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 三个事实，三处定义</p>
+              <div class="space-y-3 flex-1">
+                <div class="deep text-white rounded-lg px-4 py-3 text-xs"><p class="uppercase tracking-wider">编辑器模式</p><p class="text-slate-400">协同与否由接入方显式声明一次，名字常量随协同包导出；root / hooks 只读结论</p></div>
+                <div class="deep text-white rounded-lg px-4 py-3 text-xs"><p class="uppercase tracking-wider">标题</p><p class="text-slate-400">一个持有者；ref 命令、导出、协同写入都读它；工具栏不再手抄 storage 类型</p></div>
+                <div class="deep text-white rounded-lg px-4 py-3 text-xs"><p class="uppercase tracking-wider">feature 表</p><p class="text-slate-400">名字、默认值、控制的扩展与 UI 写在同一行</p></div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">新增一个 feature 从「同步 5 处」变成「加一行」。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— <code>&lt;Editor&gt;</code> 的接口没有说出口的部分（模式、标题来源、默认值）散落在 3 个包里靠字符串和副本约定。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>「是不是协同」在 editor-main 里被嗅探 5 次：3 处判 <code>ext.name === 'textoryCollab'</code>、2 处判 <code>'collaboration'</code>，没有共享常量；派生出 <code>isCollaborative</code>、<code>hasSharedTitle</code>、<code>ownsPermission</code> 三个名字相近的布尔量。</li>
+                <li>标题写入 <code>storage.docMeta</code> 两次（<code>root.tsx:107-111</code> 的 effect 与 <code>:199-207</code> 的 onChange），<code>DocTitle</code> 的 prop 回显与用户输入走同一个回调；工具栏在 <code>types/index.ts:15-21</code> 手抄了一份 storage 类型并注明「请同步更新」。</li>
+                <li><code>FEATURES</code> 常量对外导出但内部无人读取；<code>isMarkdownEnabled</code> 被 hook 返回却没人用。</li>
+                <li><code>useEditorExtensions(props, mergedProps)</code> 同时接收原始与合并后的 props，只为保留「图片配置不合并默认值」这一历史行为（<code>:53-55</code>）。</li>
+                <li>配置流向扩展有 6 条通道：Tiptap options、<code>editorProps</code> 夹带、两个 React context、<code>editor.storage</code>、直接改 <code>extensionManager</code> 里的选项（<code>useTiptapWithSync.ts:127-131</code> 的 placeholder）。</li>
+                <li><code>AttachmentManager</code> 的写入方全仓零调用，读取方永远拿到 <code>undefined</code>。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">把「当前是什么模式」收敛成一处显式计算（协同包导出自己的名字常量，编辑器只算一次）；标题只留一个持有者；feature 的名字、默认值、作用写进同一张表并删掉两处兜底。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：模式判断在一处</li>
+                <li>接口里说出口的部分变多，隐性约定变少</li>
+                <li>5 处嗅探收成 1 处，删 2 份类型副本</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- C6 -->
+        <article id="c6" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C6 · 基础包名不副实：common 是转发层，context 是 props 契约，utils 依赖 UI</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/editor-common/src/{index.ts, components/index.ts, const/index.ts, hooks/index.ts, types/index.ts, utils/index.ts, context/EditorContext.ts, hooks/useControlledValue.ts} ·
+            packages/editor-context/src/** · packages/editor-utils/src/{index.ts, clipboard.ts:2, tiptap.ts} · vitest.config.ts:5-23
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 名字描述的层级 vs 真实的依赖方向</p>
+              <div class="space-y-1.5 text-xs">
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">editor-main</span> → <span class="mono">@textory/editor</span><span class="text-slate-500"> · 目录名 ≠ 包名 · 依赖 24 个内部包</span></div>
+                <div class="band border-red-600 bg-red-50 rounded px-3 py-2 text-red-800"><span class="mono">extension-link → editor-toolbar</span><span class="text-red-700"> · 扩展反过来依赖工具栏（为了一个弹层）</span></div>
+                <div class="band border-amber-500 bg-amber-50 rounded px-3 py-2"><span class="mono">editor-common</span><span class="text-amber-800"> · 5 个 index 文件全是转发；自己只有 intl、Upload、BubbleMenu；2 个死文件</span></div>
+                <div class="band border-red-600 bg-red-50 rounded px-3 py-2 text-red-800"><span class="mono">editor-utils → editor-common-ui</span><span class="text-red-700"> · utils 依赖 UI（clipboard.ts 为了弹 toast）</span></div>
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">editor-common-ui → context</span></div>
+                <div class="band border-amber-500 bg-amber-50 rounded px-3 py-2"><span class="mono">context</span><span class="text-amber-800"> · 实为 <code>&lt;Editor&gt;</code> 的 props 契约 + FEATURES + 399 行 Commands 增强</span></div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 名字 = 方向</p>
+              <div class="space-y-1.5 text-xs flex-1">
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">editor</span><span class="text-slate-500"> · props 契约跟 <code>&lt;Editor&gt;</code> 住在一起</span></div>
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">extensions/*</span><span class="text-slate-500"> · 只依赖 ui / utils / styles</span></div>
+                <div class="deep text-white rounded px-3 py-2"><span class="mono">ui</span><span class="text-slate-400"> · common-ui + intl + 通用弹层</span></div>
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">utils</span><span class="text-slate-500"> · 不 import 任何 UI；toast 由调用方传入</span></div>
+                <div class="band border-slate-700 bg-slate-100 rounded px-3 py-2"><span class="mono">styles</span></div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">目录名与包名一致，vitest 里的手写映射表可以删掉。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 四个基础包的名字描述了一个不存在的分层，新人要先把真实依赖图在脑子里重画一遍。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>editor-common</code> 的 const / hooks / types / utils 四个 index 文件共 20 行，全是「已迁移，re-export 维持向后兼容」；<code>components/index.ts</code> 转发 14 个组件。</li>
+                <li>死文件：<code>editor-common/src/context/EditorContext.ts</code>（零引用）、<code>editor-common/src/hooks/useControlledValue.ts</code>（与 common-ui 的逐字节相同，但 index 转发的是另一份）。</li>
+                <li><code>editor-context/src/types/prosemirror.ts</code> 399 行：其中约 300 行（75%）重复声明了 Tiptap 包自己已声明的 Commands 类型（已核对 <code>@tiptap/extension-bold@3.35.2/dist/index.d.ts:11-24</code>），还有一处键名写错（<code>blockQuote</code>，Tiptap 是 <code>blockquote</code>）。</li>
+                <li>同名不同义：<code>useEditorProps</code> 在 context 包里读 context，在 editor-main 里做深合并；AGENTS.md 把两者当成一个。</li>
+                <li>三个目录名与包名不一致（main / context / style），<code>vitest.config.ts:5-23</code> 为此手写了一张映射表。</li>
+                <li><code>editor-utils/src/tiptap.ts</code> 是杂物袋：<code>closest</code> 是带死分支的 <code>Element.closest</code> 兜底、<code>isViewEditable</code> 只是 <code>!!view.editable</code>、<code>wrapBlockExtensions</code> 的 <code>suffix</code>/<code>inclusive</code> 参数从未传过非默认值，<code>'blockWrapper'</code> 这个名字全仓只在这一处出现。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">删除测试的结论：<code>editor-common</code> 删掉后复杂度不会重现，它只是透传 —— 把它仅有的三样东西（intl、Upload 的继任者、BubbleMenu）并进 <code>ui</code>，让 props 契约跟着 <code>&lt;Editor&gt;</code> 走，<code>utils</code> 不再 import UI，目录名与包名对齐，删掉与上游重复的命令类型。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>少一个要理解的包，少一张映射表</li>
+                <li>局部性：props 契约与使用它的模块同处</li>
+                <li>约 400 行重复类型与死代码消失</li>
+              </ul>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">风险</p>
+              <p class="text-sm text-slate-700">涉及已发布包的改名与合并。包都还在 0.0.1 / beta，现在改成本最低，但这是发布层面的决定。</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- C7 vendored -->
+        <article id="c7" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C7 · 抄进仓库的上游代码</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/extension-link/src/link.ts:174 · packages/extension-table/src/components/utils/TableResizePlugin.ts:21-43 · packages/editor-main/src/{BulletList/*, extension/Placeholder/index.ts} ·
+            packages/editor-common-ui/src/components/Switch/{useEvent,useLayoutEffect,useState,useMergeState,keycode}.ts · packages/editor-utils/src/constants.ts:21-643 ·
+            packages/editor-common-ui/src/components/{Dropdown,DropdownList}/index.tsx
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 每份副本都要单独维护、单独读</p>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="border border-red-400 rounded px-3 py-2"><p class="mono">link.ts</p><p class="text-slate-500">484 行 · Tiptap Link 的整份 fork</p></div>
+                <div class="border border-red-400 rounded px-3 py-2"><p class="mono">TableResizePlugin.ts</p><p class="text-slate-500">421 行 · 重写 prosemirror-tables 的列宽调整</p></div>
+                <div class="border border-red-400 rounded px-3 py-2"><p class="mono">KeyCode × 2</p><p class="text-slate-500">623 + 515 行 · rc-util 风格的键码表抄了两遍，生产代码只用到 3 个键</p></div>
+                <div class="border border-amber-400 rounded px-3 py-2"><p class="mono">Switch/ 下的 4 个 hook</p><p class="text-slate-500">rc-util 内部 hook 原样搬入，只服务一个 Switch</p></div>
+                <div class="border border-amber-400 rounded px-3 py-2"><p class="mono">BulletList / list-item / text-style</p><p class="text-slate-500">Tiptap 源码拷贝（注释还指向 tiptap.dev）</p></div>
+                <div class="border border-amber-400 rounded px-3 py-2"><p class="mono">Dropdown / DropdownList</p><p class="text-slate-500">116 行里 64 行相同</p></div>
+                <div class="border border-slate-300 rounded px-3 py-2 col-span-2"><p class="mono">prosemirror.ts · Placeholder · pasteImages</p><p class="text-slate-500">与上游或同仓兄弟重复的类型与逻辑</p></div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 站在上游的接缝上</p>
+              <div class="space-y-1.5 text-xs flex-1">
+                <div class="border-2 border-slate-700 rounded px-3 py-2"><span class="mono">Link.extend / Placeholder.extend</span><span class="text-slate-500"> · 只写差异（空格退出链接、悬停工具条）</span></div>
+                <div class="border-2 border-slate-700 rounded px-3 py-2"><span class="mono">ahooks / rc-util</span><span class="text-slate-500"> · 已是依赖，直接用</span></div>
+                <div class="border-2 border-slate-700 rounded px-3 py-2"><span class="mono">一份 KeyCode</span><span class="text-slate-500"> · 只留用到的键</span></div>
+                <div class="border border-dashed border-slate-400 rounded px-3 py-2 text-slate-600"><span class="mono">TableResizePlugin</span><span class="text-slate-500"> · 保留，但补一段「为什么不用上游」的决策记录</span></div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">上游的安全修复与 bug 修复自动跟进。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 这些副本的接口（对外看起来）与上游相同，实现却要自己维护；读的人分不清哪一行是本地改动。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>link.ts</code> 是 <code>Mark.create</code> 的整份拷贝，<code>pasteHandler</code> 被注释掉；相对上游的实质差异只有空格快捷键和 <code>customLink.ts</code> 里的悬停工具条。</li>
+                <li>表格扩展在 <code>table/index.ts:71-80</code> 把 Tiptap 自带的列宽插件摘掉，换上自己的 <code>custom_tableColumnResizing</code>。</li>
+                <li>Switch 下的四个 hook 只被 Switch 使用，Switch 只有一个外部使用者；<code>Switch/keycode.ts</code> 只用到 LEFT、RIGHT。</li>
+                <li><code>bullet-list.ts</code>、<code>list-item.ts</code> 顶部还保留着 Tiptap 的文档注释和 tiptap.dev 链接。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">凡是能用 <code>.extend()</code> 表达的改回扩展；库内 hook 直接用已有依赖；键码表只留一份。真正需要自研的两处（列宽调整、Word 解析）保留，但把理由写成一条决策记录，免得下一个人再来问一遍。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>约 2,000 行不再需要读</li>
+                <li>局部性：本地差异一眼可见</li>
+                <li>上游修复自动获得</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- C8 standalone -->
+        <article id="c8" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C8 · standalone 用原生 DOM 重写了四个已有功能</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">ports &amp; adapters</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/standalone/src/{render.ts:382-383, 843-872, outline.ts, highlight.ts:37} · packages/extension-outline/src/OutlineView.tsx ·
+            packages/extension-code-block/src/{languages.ts, CodeBlockNodeView.tsx} · packages/editor-main/src/components/FilePreview/* · packages/editor-common-ui/src/components/FilePreview/index.tsx
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 两套各写一遍，互不共享</p>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="space-y-1.5">
+                  <p class="uppercase tracking-wider text-slate-500">React 侧（编辑器）</p>
+                  <div class="border border-slate-400 rounded px-2 py-1.5">OutlineView + Tree <span class="text-slate-500">≈ 570 行</span></div>
+                  <div class="border border-slate-400 rounded px-2 py-1.5">FilePreview 灯箱 <span class="text-slate-500">667 行</span></div>
+                  <div class="border border-slate-400 rounded px-2 py-1.5">代码块复制按钮</div>
+                  <div class="border border-slate-400 rounded px-2 py-1.5">languages.ts 别名表</div>
+                </div>
+                <div class="space-y-1.5">
+                  <p class="uppercase tracking-wider text-slate-500">原生 DOM 侧（standalone）</p>
+                  <div class="border border-red-400 rounded px-2 py-1.5">outline.ts <span class="text-slate-500">539 行</span></div>
+                  <div class="border border-red-400 rounded px-2 py-1.5">render.ts 灯箱 <span class="text-slate-500">≈ 430 行</span></div>
+                  <div class="border border-red-400 rounded px-2 py-1.5">复制按钮</div>
+                  <div class="border border-red-400 rounded px-2 py-1.5">别名表「这里复制一份」</div>
+                  <div class="border border-red-400 rounded px-2 py-1.5">手搭 <code>.textory</code> DOM 骨架以复用 SCSS</div>
+                </div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 两个适配器共享一个内核</p>
+              <div class="deep text-white rounded-lg p-4 text-xs">
+                <p class="uppercase tracking-wider">只读内核（不依赖 React）</p>
+                <div class="grid grid-cols-2 gap-1 mt-2 text-slate-300">
+                  <p class="border border-slate-600 rounded px-2 py-1">标题树模型</p>
+                  <p class="border border-slate-600 rounded px-2 py-1">灯箱状态机</p>
+                  <p class="border border-slate-600 rounded px-2 py-1">语言别名表</p>
+                  <p class="border border-slate-600 rounded px-2 py-1">HTML 净化</p>
+                </div>
+              </div>
+              <div class="flex gap-3 mt-3 text-xs text-center">
+                <div class="flex-1 border-2 border-slate-700 rounded px-2 py-2">React 适配器<span class="block text-slate-500">编辑器内</span></div>
+                <div class="flex-1 border-2 border-slate-700 rounded px-2 py-2">DOM 适配器<span class="block text-slate-500">UMD 渲染</span></div>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">这里有两个真实的适配器，所以这是一道真实的接缝 —— 值得把内核抽出来。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 只读渲染这一侧有四个模块是编辑器里已有模块的平行实现，改一处行为要记得改两遍。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>render.ts:382-383</code>：「不复用 editor 内部 FilePreview React 组件（耦合 editor state 太深），这里 vanilla DOM 全量重写」。</li>
+                <li><code>highlight.ts:37</code>：「这里复制一份以保证 <code class="text-[12px]">language-js</code> 也能识别」。</li>
+                <li><code>render.ts:843-872</code> 手搭编辑器的 DOM 骨架，只为让 <code>@textory/styles</code> 的选择器命中 —— 样式结构契约在编辑器之外又被抄了一份。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">把不依赖 React 的部分（标题树、灯箱状态、别名表、净化）抽成共享内核，React 与 DOM 各留一层薄适配器；<code>render.ts</code> 继续不依赖 React，这一点不变。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：行为只改一处</li>
+                <li>内核可在 happy-dom 下直接测，不必起浏览器</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+
+        <!-- C9 boilerplate -->
+        <article id="c9" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <a class="anchor"></a>
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <h3 class="font-serif text-xl">C9 · 29 个包的样板与手抄的依赖声明</h3>
+            <div class="flex gap-2"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span><span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-xs">in-process</span></div>
+          </div>
+          <p class="font-mono text-xs text-slate-600 leading-relaxed">
+            packages/*/{package.json, tsup.config.ts, tsconfig.json, biome.config.js} · tsup.config.base.ts · tsconfig.json · biome.json ·
+            vitest.config.ts:5-23 · pnpm-workspace.yaml vs package.json "workspaces"
+          </p>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">Before · 每个包一套</p>
+              <div class="grid grid-cols-9 gap-1">
+                <!-- 29 tiles -->
+                <div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div>
+                <div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div>
+                <div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div>
+                <div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-slate-300 border border-slate-400"></div><div class="aspect-square rounded-sm bg-red-300 border border-red-500"></div>
+              </div>
+              <ul class="text-xs text-slate-600 mt-3 space-y-1">
+                <li>26 份 <code>tsup.config.ts</code> 逐字相同 · 26 份 <code>tsconfig.json</code> 相同</li>
+                <li>每个包手抄 <code>@tiptap/core</code> / <code>@tiptap/pm</code> / <code>react</code> / <code>react-dom</code> / <code>@tiptap/react</code> 的 peer + dev</li>
+                <li>漂移：<code>jszip</code> 在一个包是 dev、另一个是 dep；<code>lowlight</code> 同理；3 个声明了却从不 import 的依赖</li>
+                <li><code>sideEffects</code> 有 4 种写法；biome 配置只在 4 个包里且没有任何脚本运行它</li>
+              </ul>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4 diagram flex flex-col">
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-3">After · 一份</p>
+              <div class="deep text-white rounded-lg p-4 text-xs flex-1">
+                <p class="uppercase tracking-wider">共享构建配置</p>
+                <p class="text-slate-400">脚本直接指向根配置；需要多入口的两个包在 package.json 里声明</p>
+                <p class="uppercase tracking-wider mt-4">依赖声明表</p>
+                <p class="text-slate-400">公共 peer / dev 由一份清单生成或校验</p>
+              </div>
+              <p class="text-xs text-slate-500 mt-3">约 55 个配置文件离开仓库；<code>pnpm check:external</code> 可以顺带校验依赖声明。</p>
+            </div>
+          </div>
+
+          <p><strong>问题</strong> —— 包的接口（peer 范围、入口、副作用声明）靠 29 份手抄保持一致，已经抄出了差异。</p>
+          <div class="grid md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">证据</p>
+              <ul class="ev text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li><code>classnames</code>、<code>lodash-es</code> 的版本范围在不同包里不一致。</li>
+                <li>幽灵依赖：<code>editor-toolbar → extension-image</code>、<code>extension-table → styles</code>、<code>editor-collab → context / styles</code>，源码里都没有 import。</li>
+                <li>根 <code>package.json</code> 的 <code>workspaces</code> 字段与 <code>pnpm-workspace.yaml</code> 不一致。</li>
+                <li><code>extension-bold</code>：源码 39 行，<code>package.json</code> 39 行。</li>
+                <li>包的单测从别的包的 <code>src</code> 里相对路径 import：<code>editor-collab/src/peers.test.tsx:6, 12</code> 引 demo 应用和工具栏内部文件；测试用的内存 provider <code>localPeers.ts</code> 住在 demo 里。</li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mb-1">方案</p>
+              <p class="text-sm text-slate-700">让各包脚本直接引用根配置，删掉逐包副本；公共的 peer / dev 声明用一份清单生成或由脚本校验；biome 接上一个 <code>lint</code> 脚本或删掉配置；把测试工具从 demo 挪进测试目录。</p>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">收益</p>
+              <ul class="text-sm text-slate-700 list-disc pl-5 space-y-1">
+                <li>局部性：构建规则一处</li>
+                <li>新增一个包不再复制 5 个文件</li>
+                <li>依赖漂移可被脚本发现</li>
+              </ul>
+              <p class="text-xs uppercase tracking-wider text-slate-500 mt-3 mb-1">Speculative</p>
+              <p class="text-sm text-slate-700">20 个扩展包里 6 个不足 200 行，目前唯一把它们逐个组合起来的调用方只有 <code>@textory/editor</code>。「每个功能一个包」写在 AGENTS.md 里，是有意的架构，这里不建议改；只是提醒：这道接缝目前只有一个适配器。</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ─────────────────── 速赢 ─────────────────── -->
+      <section id="quick-wins" class="space-y-4">
+        <h2 class="font-serif text-2xl border-b border-slate-300 pb-2">2 · 零行为变化的速赢清单</h2>
+        <p class="text-sm text-slate-600">以下每一项都已核实没有调用方或读取方，删掉不改变行为。可以独立于上面的候选先做。</p>
+        <div class="grid md:grid-cols-2 gap-4 text-sm">
+          <ul class="list-disc pl-5 space-y-1.5 bg-white border border-slate-200 rounded-lg p-4">
+            <li><code>editor-common/src/context/EditorContext.ts</code> —— 零引用</li>
+            <li><code>editor-common/src/hooks/useControlledValue.ts</code> —— 逐字节重复的死副本</li>
+            <li><code>editor-main/src/components/AttachmentManager/index.ts</code> —— 写入方零调用</li>
+            <li><code>editor-main/src/BulletList/text-style.ts</code> —— Tiptap TextStyle 死副本</li>
+            <li><code>extension-image/src/utils/common.ts</code> —— 0 字节</li>
+            <li>根目录 <code>babel.config.js</code>（无任何消费方，<code>@babel/*</code> 也未声明）、<code>scripts/mergeCss.js</code>（无人引用）、<code>tsconfig.tsbuildinfo</code>（被跟踪的构建产物）</li>
+            <li><code>editor-utils/src/constants.ts</code> 的 <code>KeyCode</code> 对象（623 行，生产代码零引用）</li>
+          </ul>
+          <ul class="list-disc pl-5 space-y-1.5 bg-white border border-slate-200 rounded-lg p-4">
+            <li><code>extension-markdown/src/MarkdownPaste.ts:165</code> 的 <code>console.log({html})</code> —— 每次粘贴都打印</li>
+            <li><code>IImageProps.onImagePaste</code> —— 公开类型里必填，但全仓无调用方</li>
+            <li><code>wrapBlockExtensions</code> 的 <code>suffix</code>、<code>inclusive</code>、<code>'blockWrapper'</code>；<code>closest</code> 的兜底分支</li>
+            <li><code>isMarkdownEnabled</code> 的返回值；<code>ToolbarContext</code> 的 <code>view</code> / <code>value</code></li>
+            <li>无序列表 <code>content</code> 选项（未被读取，且写着不存在的节点名）</li>
+            <li><code>.openidea/</code> 加入 <code>.gitignore</code>；<code>deploy:forum</code> 的个人路径移出仓库脚本</li>
+            <li>过时注释：<code>root.tsx:40</code>、<code>extension-import-word/src/index.ts:36, 59</code> 仍在描述 mammoth</li>
+            <li>（对外导出面会变小，需单独确认）6 个默认工具栏已不渲染的按钮从 <code>editor-toolbar</code> 的公开导出里移除：Image / Video / File / Code / Divider / Table</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ─────────────────── 首选 ─────────────────── -->
+      <section id="top-recommendation" class="space-y-4">
+        <h2 class="font-serif text-2xl border-b border-slate-300 pb-2">3 · 首选建议</h2>
+        <div class="rounded-xl deep text-white p-8 space-y-3">
+          <p class="text-xs uppercase tracking-wider text-emerald-300">先做</p>
+          <p class="font-serif text-2xl"><a href="#c4" class="underline decoration-emerald-400 underline-offset-4">C4 · 文档与流程</a></p>
+          <p class="text-slate-300 text-sm leading-relaxed">它是新人第一天读的东西，也是唯一能在明天之前落地的一项：不改运行时行为，却直接决定第一周读什么、信什么。两份手册合一、十条错陈述改正、孤儿文件删掉，半天内可以完成。</p>
+          <p class="text-xs uppercase tracking-wider text-emerald-300 pt-3">第一个代码改动</p>
+          <p class="font-serif text-2xl"><a href="#c1" class="underline decoration-emerald-400 underline-offset-4">C1 · 上传归口模块</a></p>
+          <p class="text-slate-300 text-sm leading-relaxed">代码里最深的陷阱在这里：一个「插入图片」要理解 5 个包和一条藏在 <code>editorProps</code> 里的 ref 通路，而这块恰好几乎没有测试覆盖（<code>extension-file</code>、<code>extension-video</code> 零单测）。收敛之后粘贴上传不再依赖工具栏是否挂载，测试也能直接打接口。建议先写一条覆盖「未打开工具栏菜单时粘贴图片」的 e2e 把现状钉住，再动结构。</p>
+          <p class="text-slate-400 text-xs pt-2">其余顺序建议：C3（节点名，需要你先拍板改不改名）→ C2（工具栏）→ C5 → C6 → C7 → C8 → C9。</p>
+        </div>
+        <p class="text-sm text-slate-600">这份报告只给方向，没有定接口。想先深入哪一项？选一个之后我们逐条过约束、依赖、模块形状和要保留的测试；被否掉的候选如果有站得住的理由，我会建议记成一条决策，免得下次评审再提。</p>
+      </section>
+
+      <footer class="text-xs text-slate-400 border-t border-slate-200 pt-4">
+        核实方式：五路并行摸底（包分层、核心组装、工具栏与通用 UI、媒体与导入导出、协同 / standalone / 测试 / 文档），所有引用的 file:line 均回到源码逐条核对；未运行构建、测试或浏览器。唯一按推断标注的运行时结论是 C1 的「粘贴上传在打开插入菜单前不生效」。
+      </footer>
+    </main>
+  </body>
+</html>

@@ -27,6 +27,7 @@ lerna-debug.log*
 # OS / editor
 .DS_Store
 .idea
+.openidea/
 *.suo
 *.ntvs*
 *.njsproj
