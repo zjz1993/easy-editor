@@ -10,20 +10,18 @@
 
 | 常量 | 常量值 | 实际节点名 | 实际来源 |
 | --- | --- | --- | --- |
-| `BLOCK_TYPES.QUOTE` | `'quote'` | `blockquote` | StarterKit 默认（root.tsx 未重命名） |
 | `BLOCK_TYPES.TR` | `'table_row'` | `tableRow` | `@tiptap/extension-table-row` 默认名 |
 | `MARK_TYPES.U` | `'underlined'` | `underline` | `@tiptap/extension-underline` 默认名 |
 
+`BLOCK_TYPES.QUOTE`（`'quote'`）已于 2026-12-28 改为 `'blockquote'`，并补了 `packages/editor-main/src/hooks/useEditorExtensions.test.tsx` 防止回退：Indent 与 wrapBlockExtensions 的 `types` 列表现在都覆盖引用块，标题下拉能识别引用块。
+
 影响面（grep 确认）：
 
-- `editor-main/src/root.tsx`：Indent `types` 里的 `QUOTE`、wrapBlockExtensions `types` 里的 `QUOTE`
-- `editor-main/src/components/TextBubbleMenu/HeadingDropdown.tsx`：`isActive(BLOCK_TYPES.QUOTE)`
-- `editor-toolbar/src/components/HeaderButton/HeaderButtonDropdown.tsx`：`[BLOCK_TYPES.QUOTE]` 分支
+- `editor-utils/src/convertToTable.ts`：`schema.nodes.tableRow ?? schema.nodes[BLOCK_TYPES.TR]`，已有 `tableRow` 优先，实际不受影响
+- `extension-drag-handle/src/DragHandle.tsx`：`TABLE_INNER_TYPES` 里的 `BLOCK_TYPES.TR` 永不命中。行的祖先一定包含 `table`，所以表格内不显示手柄的行为不受影响
+- `MARK_TYPES.U` 除常量定义外没有使用处
 
-修复方向（二选一，需单独 spec 评估影响）：
-
-1. 把 StarterKit 的 `blockquote` 在 root.tsx 重命名为 `'quote'`（与 UL/HR 的重命名惯例一致，但影响 HTML 序列化与既有存量数据识别）；
-2. 把常量值改回实际名（最小改动，但需全量 grep 确认无下游依赖字面值 `'quote'`）。
+修复方向：把常量值改回实际名（最小改动，需全量 grep 确认无下游依赖字面值）。两处当前都不影响行为，可与其它常量清理一并处理。
 
 ## 2. demo features 文档表格缺行（部分 feature 未写入文档）
 

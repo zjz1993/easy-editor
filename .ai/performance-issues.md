@@ -202,7 +202,7 @@ onClick: editor.chain().focus().setHighlight({color}).run();
 
 **修复方向**：改成 `editor.isActive('highlight', { color })`。P0 性能改造时保留原行为，bug 单独修。
 
-- [ ] 未修复
+- [x] 已修复（2026-12-28）：selector 改为 `editor.isActive('highlight', { color })`，与点击时的 `setHighlight` 对应。回归用例见 `packages/editor-toolbar/src/components/HighlightColorPicker/highlightPickerDropdown.test.tsx`（去掉修复后 3 条全红）。
 
 ---
 
@@ -255,6 +255,7 @@ placeholder 同步通过 `dispatch(empty tr)` 触发重绘，开销不小。
 | 2026-08-20 | P1-3 | 扩展组装迁入 `hooks/useEditorExtensions.ts` 并 `useMemo` 化（依赖仅 features 布尔值与真实配置项）；同批完成 root.tsx 第一/二批拆分（layers/、useOnChangePipeline、useSearchReplaceUI、useFeaturesWarning），root.tsx 513 → 236 行 | （未提交） |
 | 2026-08-24 | P1-2 关联（初始加载 flushSync 警告） | `useTiptapWithSync` 的 `lastAppliedContentRef` 初始值改为首渲染 content：初始挂载不再对同一份初始 content 重复 `setContent` 全量重建 doc（该 dispatch 在 commit 的 passive effects 同步 flush 上下文里执行，初始 content 含 React NodeView 时 `ReactNodeViewRenderer` 内部 flushSync 撞上 React 提交上下文，必现 "flushSync was called from inside a lifecycle method" 警告）；同修可选字段 undefined 覆盖 Tiptap 默认 options 的问题（editorProps undefined 构造期崩溃、autofocus undefined 意外自动聚焦） | （未提交） |
 | 2026-12-25 | P1-3 | 删除扩展回填，按权限布尔值订阅。保存复用 doc 快照，无回调时跳过序列化。 | （未提交） |
+| 2026-12-28 | P2-4 | `highlightPickerDropdown` 的激活判断从 `textStyle` 改为 `highlight`；新增 3 条回归用例。 | （未提交） |
 
 ## 协同双端输入基线（2026-12-25）
 

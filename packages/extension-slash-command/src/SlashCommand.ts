@@ -1,6 +1,7 @@
 import {type Editor, Extension} from '@tiptap/core';
 import {ReactRenderer} from '@tiptap/react';
 import Suggestion from '@tiptap/suggestion';
+import {BLOCK_TYPES} from '@textory/editor-utils';
 
 import {SlashMenu, type SlashMenuRef} from './SlashMenu';
 import {SlashCommandRegistry} from './SlashCommandRegistry';
@@ -35,6 +36,19 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         editor: this.editor,
         char: this.options.char,
         startOfLine: true,
+
+        // 代码块与行内代码里的 `/` 是正文内容，不唤起菜单。
+        allow: ({state, range}) => {
+          const $from = state.doc.resolve(range.from);
+          if ($from.parent.type.name === BLOCK_TYPES.CODE) {
+            return false;
+          }
+
+          const codeMark = state.schema.marks[BLOCK_TYPES.CODE_INLINE];
+          const marks = state.storedMarks ?? $from.marks();
+
+          return !codeMark || !marks.some(mark => mark.type === codeMark);
+        },
 
         items: ({query}) => {
           return registry.search(query, {editor: this.editor});

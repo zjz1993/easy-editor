@@ -34,7 +34,7 @@
 
 - 空段落行首输入 `/`：光标下方弹出命令菜单（宽 260px，白底、圆角 8px、浮层投影）
 - **仅行首触发**（决策：维持 `startOfLine: true`，行中输入 `/` 不唤起）
-- **代码块 / 行内代码内输入 `/` 不唤起**（决策：配置 `allow` 排除，待实现）
+- **代码块 / 行内代码内输入 `/` 不唤起**（决策：配置 `allow` 排除；2026-12-28 已实现）
 - 继续输入即实时过滤：标题**前缀命中**排在包含命中前；`keywords` 别名（如 `h1`）参与匹配；大小写不敏感；无结果显示「未找到匹配命令」
 - 键盘交互：`↑`/`↓` 循环移动高亮（高亮项滚动跟随，`scrollIntoView`）、`Enter` 选中、`Esc` 关闭（由 suggestion 插件原生处理）
 - 鼠标交互：hover 高亮同步键盘选中态；`mousedown` 阻止编辑器失焦后执行选中
@@ -91,7 +91,7 @@ export interface SlashCommandOptions {
 ### 扩展设计
 
 - `Extension.create`（无 schema，纯插件扩展），`addProseMirrorPlugins` 注册 `Suggestion({ char, startOfLine: true, allow, items, command, render })`
-- `allow`（待实现）：排除代码块（`BLOCK_TYPES.CODE_BLOCK`）与行内代码（`MARK_TYPES.CODE`）内的触发
+- `allow`（2026-12-28 已实现）：排除代码块（`BLOCK_TYPES.CODE`）与行内代码（`BLOCK_TYPES.CODE_INLINE`）内的触发，用例见 `SlashCommand.test.ts`
 - render 用 `ReactRenderer` + `props.mount` 托管挂载；`onExit` 中 unmount + destroy
 - `SlashCommandRegistry`：注册 / `visible` 过滤 / 搜索排序，纯逻辑可单测
 - 包导出面：`SlashCommand`、`SlashCommandOptions`、`SlashItem`、`resolveSlashItemTitle`、`SlashCommandRegistry`、`SlashMenu`（及 props/ref 类型）、`basicCommands`
@@ -105,7 +105,7 @@ export interface SlashCommandOptions {
 ## 5. 边界情况
 
 - 行中输入 `/`：`startOfLine: true` 拦截，不唤起（决策：维持）
-- 代码块内输入 `/`：决策为排除，`allow` 配置待实现；实现前当前行为是会唤起（已知问题）
+- 代码块内输入 `/`：`allow` 已排除，不唤起（`SlashCommand.test.ts` 覆盖代码块与行内代码两种情况）
 - 表格单元格内：块切换命令在 cell 内的行为需随 P0 批命令逐个验证
 - IME 组合输入（拼音输入法）：composition 期间的输入不应触发过滤跳变，需 demo 实测确认
 - 无命中后继续输入/退格：菜单保持开启，直到触发字符被删除；`Enter` 在空结果时不拦截（正常换行）
@@ -137,7 +137,7 @@ export interface SlashCommandOptions {
 待办（用户确认 spec 后执行）：
 
 - [ ] demo 启动实测（`pnpm start`）：菜单弹出/选中/关闭无 console error，含 IME 组合输入场景
-- [ ] 配置 `allow` 排除代码块与行内代码，验证代码块内 `/` 不唤起
+- [x] 配置 `allow` 排除代码块与行内代码，验证代码块内 `/` 不唤起（2026-12-28，`SlashCommand.test.ts` 3 条用例；去掉 `allow` 后两条排除用例失败）
 - [ ] P0 块切换批命令上线：正文、引用、无序/有序/待办列表、代码块、分割线；每条单事务、intl key、英文 keywords；表格单元格与列表项内行为验证
 - [ ] P0 批补对应搜索/命令用例，`pnpm test` 全绿
 - [ ] 命令数扩容后回归：菜单滚动 + 键盘导航跟随正常
@@ -147,7 +147,7 @@ export interface SlashCommandOptions {
 1. **命令集扩展**：下一批为 P0 块切换组（正文、引用、无序/有序/待办列表、代码块、分割线）；依赖 editor props 的插入类命令（表格/图片/视频等）单独评审。
 2. **features 门控**：不加，保持 `useEditorExtensions.ts` 无条件挂载；后续有用户反馈再评估。
 3. **触发位置**：维持 `startOfLine: true` 仅行首触发。
-4. **代码块行为**：配置 `allow` 排除代码块与行内代码（待实现）。
+4. **代码块行为**：配置 `allow` 排除代码块与行内代码（2026-12-28 已实现）。
 5. **拼音别名**：暂不补，keywords 仅英文别名。
 6. **菜单视觉**：维持纯标题文字，不加 icon；`description` 字段与样式预留。
 7. **命令分组**：命令数超过约 12 个时再议，当前非目标。

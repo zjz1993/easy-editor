@@ -7,13 +7,13 @@ import ToolbarContext from '../../context/toolbarContext.ts';
 
 const HighlightPickerDropdown: FC = () => {
   const { editor } = useContext(ToolbarContext);
-  // NOTE: 现有逻辑检查的是 'textStyle'（而非 'highlight'），疑似 bug。
-  // 本次性能改造只搬位置、不改行为；bug 单独记在 .ai/performance-issues.md P2-4。
+  // 勾选位置跟随 highlight 标记的颜色，与点击时执行的 setHighlight 对应。
+  // 原先比对 textStyle 的 color（文字颜色），会在未设文字颜色时永远没有勾选。
   const { activeColors } = useEditorState({
     editor,
     selector: ({ editor }) => ({
       activeColors: PRESET_COLORS.filter(color =>
-        editor.isActive('textStyle', { color }),
+        editor.isActive('highlight', { color }),
       ),
     }),
   });

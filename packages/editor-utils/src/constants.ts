@@ -646,7 +646,8 @@ export const BLOCK_TYPES = {
   DOC: 'doc',
   T: 'title',
   P: 'paragraph',
-  QUOTE: 'quote',
+  // StarterKit 的引用节点名是 blockquote（root.tsx 未改名），常量必须与 schema 一致。
+  QUOTE: 'blockquote',
   CODE_INLINE: 'code',
   CODE: 'codeBlock',
   CODE_LINE: 'codeBlockLine',

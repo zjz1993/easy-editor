@@ -1,6 +1,6 @@
 # 单元测试补测追踪清单
 
-测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-17 全仓行覆盖率为 41.65%，分支覆盖率为 35.66%，函数覆盖率为 41.10%，语句覆盖率为 41.26%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
+测试基础设施于 2026-08-17 落地（见 `.ai/specs/2026-08-17-test-infrastructure/spec.md`）。2026-12-28 改动前实测全仓行覆盖率 55.23%、分支 50.00%、函数 54.64%、语句 54.71%。`pnpm test:coverage` 仍未达到四项各 80% 的门槛。每补完一个包，把 `[ ]` 改成 `[x]` 并在文末补一行完成记录。
 
 ## 优先级（P0 最高）
 
@@ -61,3 +61,4 @@
 | 2026-12-25 | 协同 P2 参考服务与 Playwright | 不计入 Vitest 覆盖率 | Node 集成测试 2 条、双端浏览器测试 5 条通过。全量 Vitest 389 条通过。 |
 | 2026-12-25 | 协同 P3 standalone 工厂和脚本入口 | 本轮未重测覆盖率 | 新增 3 条 Vitest、2 条 Playwright，严格编译发布声明。全量 392 条单测、7 条联网测试通过。 |
 | 2026-12-25 | 协同 E2E 补测 | 不计入 Vitest 覆盖率 | 新增双端并发与按人撤销、富文本编辑与刷新恢复、图片、视频、附件共 5 条，纳入 3 条单人回归。Chrome 15 条全部通过。上传使用模拟存储和真实 WebSocket。另跑参考服务 2 条测试通过。见[运行指南](../dev/editor-demo/src/docs/guide/collaboration.md#playwright-自动回归)。 |
+| 2026-12-28 | `editor-toolbar` 高亮色板、`extension-slash-command` 触发范围、`editor-main/src/hooks/useEditorExtensions.test.tsx` | 本轮未重测覆盖率 | 新增 28 条用例（3 + 3 + 22），全量 46 个文件 420 条通过。三处修复各自去掉后对应用例会失败。`editor-toolbar` 一项只覆盖了高亮色板的勾选状态，其余按钮的激活状态仍未补。 |
