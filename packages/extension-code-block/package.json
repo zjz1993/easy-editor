@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-code-block",
   "version": "0.0.1",
+  "description": "Textory 代码块扩展，基于 lowlight 提供语法高亮",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-code-block"
+  },
   "private": false,
   "files": [
     "dist"

@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-table",
   "version": "0.0.1",
+  "description": "Textory 表格扩展，含浮动菜单",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-table"
+  },
   "private": false,
   "files": [
     "dist"

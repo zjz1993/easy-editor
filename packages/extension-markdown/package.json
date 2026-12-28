@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-markdown",
   "version": "0.0.1",
+  "description": "Textory Markdown 扩展，支持 Markdown 粘贴转换与列表解析",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-markdown"
+  },
   "private": false,
   "files": [
     "dist"

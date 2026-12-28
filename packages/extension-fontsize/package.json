@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-fontsize",
   "version": "0.0.1",
+  "description": "Textory 字号扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-fontsize"
+  },
   "private": false,
   "files": [
     "dist"

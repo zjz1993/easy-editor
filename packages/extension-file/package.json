@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-file",
   "version": "0.0.1",
+  "description": "Textory 文件附件扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-file"
+  },
   "private": false,
   "files": [
     "dist"

@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-image",
   "version": "0.0.1",
+  "description": "Textory 图片扩展，支持插入、上传、粘贴拖拽与预览",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-image"
+  },
   "private": false,
   "files": [
     "dist"

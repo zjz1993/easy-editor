@@ -1,6 +1,12 @@
 {
   "name": "@textory/editor-collab",
   "version": "0.0.1-beta.0",
+  "description": "Textory 的多人实时协同编辑包，提供 CollabEditor 组件、useCollaboration hook 与 Yjs 文档读取工具",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-collab"
+  },
   "license": "MIT",
   "private": false,
   "files": [

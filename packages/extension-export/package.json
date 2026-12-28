@@ -1,7 +1,13 @@
 {
   "name": "@textory/extension-export",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 的 Word（.docx）导出扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-export"
+  },
+  "license": "MIT",
   "private": false,
   "module": "dist/index.mjs",
   "types": "dist/index.d.mts",

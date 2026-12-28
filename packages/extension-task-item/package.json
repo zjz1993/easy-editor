@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-task-item",
   "version": "0.0.1",
+  "description": "Textory 任务列表扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-task-item"
+  },
   "private": false,
   "files": [
     "dist"

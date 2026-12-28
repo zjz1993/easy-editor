@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-character-count",
   "version": "0.0.1",
+  "description": "Textory 字数统计扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-character-count"
+  },
   "private": false,
   "files": [
     "dist"

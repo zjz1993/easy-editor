@@ -1,7 +1,13 @@
 {
   "name": "@textory/editor-common",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 编辑器共享的常量、国际化文案、hooks 与通用组件（气泡菜单、上传）",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-common"
+  },
+  "license": "MIT",
   "private": false,
   "module": "dist/index.mjs",
   "types": "dist/index.d.mts",

@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-slash-command",
   "version": "0.0.1",
+  "description": "Textory 斜杠命令菜单扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-slash-command"
+  },
   "private": false,
   "files": [
     "dist"

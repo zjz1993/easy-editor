@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-upload",
   "version": "0.0.1",
+  "description": "Textory 媒体上传基础设施扩展，提供上传进度与粘贴拖拽分发",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-upload"
+  },
   "private": false,
   "files": [
     "dist"

@@ -1,7 +1,13 @@
 {
   "name": "@textory/extension-import-word",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 的 Word（.docx）导入扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-import-word"
+  },
+  "license": "MIT",
   "private": false,
   "files": [
     "dist"

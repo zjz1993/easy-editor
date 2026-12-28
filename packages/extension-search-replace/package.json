@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-search-replace",
   "version": "0.0.1",
+  "description": "Textory 查找替换扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-search-replace"
+  },
   "private": false,
   "files": [
     "dist"

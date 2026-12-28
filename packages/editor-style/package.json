@@ -1,7 +1,13 @@
 {
   "name": "@textory/styles",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 编辑器的共享 SCSS 样式与编译后的主题 CSS",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-style"
+  },
+  "license": "MIT",
   "private": false,
   "files": [
     "dist",

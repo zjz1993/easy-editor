@@ -1,7 +1,13 @@
 {
   "name": "@textory/context",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 编辑器的 React Context、props 类型与 hooks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-context"
+  },
+  "license": "MIT",
   "private": false,
   "files": [
     "dist"
@@ -19,7 +25,6 @@
     "dev": "tsup src/index.ts --format esm --watch --silent --dts",
     "build": "tsup --config tsup.config.ts"
   },
-  "description": "编辑器的类型声明",
   "devDependencies": {
     "@tiptap/pm": "^3.35.2",
     "@tiptap/core": "^3.35.2",

@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-video",
   "version": "0.0.1",
+  "description": "Textory 视频扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-video"
+  },
   "private": false,
   "files": [
     "dist"

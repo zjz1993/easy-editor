@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-indent",
   "version": "0.0.1",
+  "description": "Textory 缩进扩展",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-indent"
+  },
   "private": false,
   "files": [
     "dist"

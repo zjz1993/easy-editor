@@ -1,7 +1,13 @@
 {
   "name": "@textory/editor-common-ui",
-  "license": "MIT",
   "version": "0.0.1",
+  "description": "Textory 编辑器共享的基础 UI 组件（按钮、下拉、弹层、消息、图标等）与通用工具",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-common-ui"
+  },
+  "license": "MIT",
   "private": false,
   "module": "dist/index.mjs",
   "types": "dist/index.d.mts",

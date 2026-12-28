@@ -1,7 +1,13 @@
 {
   "name": "@textory/editor",
-  "license": "MIT",
   "version": "0.1.0-beta.0",
+  "description": "基于tiptap的编辑器",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-main"
+  },
+  "license": "MIT",
   "private": false,
   "files": [
     "dist"
@@ -20,7 +26,6 @@
     "dev": "tsup src/index.ts --format esm --watch --silent --dts",
     "build": "tsup --config tsup.config.ts && node scripts/copy-theme.mjs"
   },
-  "description": "基于tiptap的编辑器",
   "publishConfig": {
     "access": "public"
   },

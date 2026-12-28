@@ -1,7 +1,12 @@
 {
   "name": "@textory/editor-toolbar",
   "version": "0.0.1",
-  "description": "",
+  "description": "Textory 编辑器的模块化工具栏",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-toolbar"
+  },
   "private": false,
   "files": [
     "dist"

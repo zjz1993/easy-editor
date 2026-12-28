@@ -1,6 +1,12 @@
 {
   "name": "@textory/extension-drag-handle",
   "version": "0.0.1",
+  "description": "Textory 块级节点拖动手柄组件",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/extension-drag-handle"
+  },
   "private": false,
   "files": [
     "dist"

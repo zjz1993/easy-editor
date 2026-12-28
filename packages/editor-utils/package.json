@@ -1,6 +1,12 @@
 {
   "name": "@textory/editor-utils",
   "version": "0.0.1",
+  "description": "Textory 编辑器的共享工具函数与常量（节点类型、剪贴板、表格转换、块包裹等）",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjz1993/easy-editor.git",
+    "directory": "packages/editor-utils"
+  },
   "private": false,
   "files": [
     "dist"
