@@ -27,9 +27,29 @@ export function createTextoryInstance(
   let destroyed = false;
   let latestOptions: TextoryOptions = initialOptions;
 
+  // ────────────── 焦点回调 ──────────────
+  // onFocus / onBlur 挂在 Tiptap editor 事件上（与协同入口 collab.tsx 一致）。
+  // 回调从 latestOptions 读取，setOptions 更新后不用重新订阅。
+  const emitCallback = (name: 'onFocus' | 'onBlur') => {
+    try {
+      latestOptions[name]?.();
+    } catch (err) {
+      console.warn(`[Textory] ${name} callback threw:`, err);
+      latestOptions.onError?.(err as Error);
+    }
+  };
+  const handleFocus = () => emitCallback('onFocus');
+  const handleBlur = () => emitCallback('onBlur');
+
   const handleEditorReady = (editor: TiptapEditor) => {
     if (destroyed) return;
+    if (editorRef.current && editorRef.current !== editor) {
+      editorRef.current.off('focus', handleFocus);
+      editorRef.current.off('blur', handleBlur);
+    }
     editorRef.current = editor;
+    editor.on('focus', handleFocus);
+    editor.on('blur', handleBlur);
     // flush 命令队列
     const queue = pendingQueue;
     pendingQueue = [];
@@ -143,6 +163,8 @@ export function createTextoryInstance(
       }
       destroyed = true;
       pendingQueue = [];
+      editorRef.current?.off('focus', handleFocus);
+      editorRef.current?.off('blur', handleBlur);
       editorRef.current = null;
       if (root) {
         root.unmount();

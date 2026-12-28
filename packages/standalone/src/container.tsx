@@ -5,7 +5,8 @@
  * 1. 持有 `useState<TextoryOptions>` —— `setOptions()` 改 state 触发 re-render
  * 2. 把 `TextoryOptions` 映射为 `<Editor>` 的 `TTextoryEditorProps`
  * 3. 把简化 `upload` 适配器注入到 imageProps / videoProps / fileProps
- * 4. 把 5 个 UMD 回调（onChange/onCreate/onFocus/onBlur/onError）映射到 Editor props
+ * 4. 把 onChange 映射到 Editor props；onCreate/onFocus/onBlur/onError 在
+ *    create.tsx 里经 onEditorReady 与 editor 事件处理
  *
  * 不在这里做命令队列 —— 队列在 `create.ts` 里，由 `onEditorReady` flush。
  */
