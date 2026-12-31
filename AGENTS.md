@@ -419,6 +419,7 @@ pnpm check:external
 - [`standalone-umd.md`](./.ai/standalone-umd.md) — `@textory/standalone` 包（UMD/CDN script 引入）的设计决策与构建约束。涉及 UMD 构建、`Textory.create()` API、浏览器入口（standalone/externals/collab）策略、esbuild 脚本时**必读**。改动 `packages/standalone/` 目录或相关构建脚本前先对照本文「反模式」清单。协同页只加载 collab 编辑器入口，独立 provider 必须复用 `TextoryCollab.Y`。
 - [`docs/drag-handle.md`](./.ai/docs/drag-handle.md) — `@textory/extension-drag-handle` 包的设计约束。block 节点拖动由 drag-handle 统一处理，image 保持 inline 原生拖。改动 `packages/extension-drag-handle/`、Video/File 原生拖拽代码、`root.tsx` 渲染层前**必读**。
 - [`spec-workflow.md`](./.ai/spec-workflow.md) + [`specs/TEMPLATE.md`](./.ai/specs/TEMPLATE.md) — **Spec 模式开发流程**。新需求（新功能、交互改版、涉及多包或 props 形态变更）必须先按模板起草 `.ai/specs/<日期>-<短名>/spec.md`，经 `grill-with-docs` 盘问补齐开放问题、用户确认后才能写实现代码；交付时逐条报告验收 checklist 结果。修 typo、明确的单点 bugfix、纯文档等可豁免。
+- [`legacy-content-compat.md`](./.ai/legacy-content-compat.md) — 旧编辑器（@digit-fe/digit-editor-new）JSON/HTML 的兼容层 `adaptLegacyContent` 的映射表与约束。新增节点/mark 或改表格、列表相关代码前**必读**（`BLOCK_TYPES.TR/TD` 的值与 schema 不一致等陷阱在里面）。
 - [`test-backlog.md`](./.ai/test-backlog.md) — **单测补测追踪清单**。测试体系为根目录 Vitest（`pnpm test` / `test:coverage`，80% 门槛已启用）。涉及核心逻辑的改动应附带 `*.test.ts` 用例；补完一个包后更新此清单。
 
 新增规则：当本仓库出现新的长期约束（架构、性能、发布等），请把要点写进 `.ai/` 下的 Markdown，并在本节追加条目，不要只在对话里口头约定。

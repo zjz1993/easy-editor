@@ -12,6 +12,7 @@ import {useSearchReplaceUI} from './hooks/useSearchReplaceUI.ts';
 import {useFeaturesWarning} from './hooks/useFeaturesWarning.ts';
 import {useEditorExtensions} from './hooks/useEditorExtensions.ts';
 import {exportWORD, type ExportOptions} from '@textory/extension-export';
+import {adaptLegacyContent} from './utils/adaptLegacyContent.ts';
 import {DocTitle} from './components/Title';
 import {
   BubbleLayer,
@@ -87,6 +88,15 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
   } = useEditorExtensions(props, mergedProps);
 
   const isCollaborative = extensions.some(ext => ext.name === 'collaboration');
+  // JSON content 先过旧编辑器数据兼容层（节点/mark 改名），再交给用户钩子；
+  // 无旧特征时兼容层返回原引用，不影响 isEqual 短路（见 useTiptapWithSync P3-1）
+  const contentPipeline = useCallback(
+    (c: JSONContent) => {
+      const adapted = adaptLegacyContent(c);
+      return transformContent ? transformContent(adapted) : adapted;
+    },
+    [transformContent],
+  );
   const editor = useTiptapWithSync({
     syncContent: !isCollaborative,
     editorProps: {
@@ -97,7 +107,7 @@ const Editor = forwardRef<EditorRef, TTextoryEditorProps>((props, ref) => {
     autofocus: autoFocus ? 'end' : undefined,
     extensions,
     content,
-    transformContent,
+    transformContent: contentPipeline,
     editable: mergedProps.editable,
     onUpdate: handleEditorUpdate,
   });

@@ -57,6 +57,12 @@ export const TaskItem = Node.create<TaskItemOptions>({
         tag: `li[data-type="${this.name}"]`,
         priority: 51,
       },
+      {
+        // 旧编辑器（@digit-fe/digit-editor-new）的任务项 data-type 是 check_item；
+        // 勾选状态 data-checked 由上面的 attrs.parseHTML 统一读取
+        tag: 'li[data-type="check_item"]',
+        priority: 51,
+      },
     ];
   },
 

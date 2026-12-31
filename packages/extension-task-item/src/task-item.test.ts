@@ -122,4 +122,28 @@ describe('任务列表', () => {
       expect(list().textContent).toBe(label);
     },
   );
+
+  it('旧编辑器的 HTML（data-type=check_list/check_item）解析为任务列表且勾选状态保留', () => {
+    mount(
+      {},
+      '<ul data-type="check_list"><li class="check-list-item" data-checked="false" data-type="check_item"><p>待办</p></li>' +
+        '<li class="check-list-item" data-checked="true" data-type="check_item"><p>已办</p></li></ul>',
+    );
+    expect(list().type.name).toBe('checkList');
+    expect(list().child(0).type.name).toBe('checkListItem');
+    expect(list().child(0).attrs.checked).toBe(false);
+    expect(list().child(1).attrs.checked).toBe(true);
+    expect(list().textContent).toBe('待办已办');
+  });
+
+  it('旧编辑器与新编辑器的 data-type 同时出现时优先匹配新格式', () => {
+    mount(
+      {},
+      '<ul data-type="checkList"><li data-type="check_item"><p>甲</p></li><li data-type="checkListItem"><p>乙</p></li></ul>',
+    );
+    // 两个 li 都应被解析为 checkListItem（check_item 是别名，不是降级路径）
+    expect(list().childCount).toBe(2);
+    expect(list().child(0).type.name).toBe('checkListItem');
+    expect(list().child(1).type.name).toBe('checkListItem');
+  });
 });

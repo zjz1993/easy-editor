@@ -42,6 +42,12 @@ export const TaskList = Node.create<TaskListOptions>({
         tag: `ul[data-type="${this.name}"]`,
         priority: 51,
       },
+      {
+        // 旧编辑器（@digit-fe/digit-editor-new）的任务列表 data-type 是 check_list。
+        // priority 必须高于裸 ul 规则（bulletList 默认 50），否则整个列表被 bulletList 抢走
+        tag: 'ul[data-type="check_list"]',
+        priority: 51,
+      },
     ];
   },
 

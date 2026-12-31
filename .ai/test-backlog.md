@@ -62,3 +62,4 @@
 | 2026-12-25 | 协同 P3 standalone 工厂和脚本入口 | 本轮未重测覆盖率 | 新增 3 条 Vitest、2 条 Playwright，严格编译发布声明。全量 392 条单测、7 条联网测试通过。 |
 | 2026-12-25 | 协同 E2E 补测 | 不计入 Vitest 覆盖率 | 新增双端并发与按人撤销、富文本编辑与刷新恢复、图片、视频、附件共 5 条，纳入 3 条单人回归。Chrome 15 条全部通过。上传使用模拟存储和真实 WebSocket。另跑参考服务 2 条测试通过。见[运行指南](../dev/editor-demo/src/docs/guide/collaboration.md#playwright-自动回归)。 |
 | 2026-12-28 | `editor-toolbar` 高亮色板、`extension-slash-command` 触发范围、`editor-main/src/hooks/useEditorExtensions.test.tsx` | 本轮未重测覆盖率 | 新增 28 条用例（3 + 3 + 22），全量 46 个文件 420 条通过。三处修复各自去掉后对应用例会失败。`editor-toolbar` 一项只覆盖了高亮色板的勾选状态，其余按钮的激活状态仍未补。 |
+| 2026-12-31 | `editor-main/src/utils/adaptLegacyContent.test.ts` + `legacy-content.test.tsx` + `extension-task-item` 旧 HTML 用例 | 本轮未重测覆盖率 | 旧编辑器数据兼容层（节点/mark/attrs 映射、空文档补段、list_item 按父节点分流）+ TaskItem/TaskList 旧 data-type 解析；四处迁移阻断修复的回归网。全量 49 文件 434 条通过。 |

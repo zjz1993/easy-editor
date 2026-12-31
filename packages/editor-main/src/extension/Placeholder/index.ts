@@ -47,14 +47,13 @@ export const Placeholder = Extension.create<PlaceholderOptions>({
 
             if (!active) return null;
 
-            const isNewEmpty = this.editor
-              .getJSON()
-              .content.every((node: any) => {
-                if (node.type === BLOCK_TYPES.P) {
-                  return !Array.isArray(node.content);
-                }
-                return node.content?.length === 0;
-              });
+            // 空 doc（content.size === 0，如历史空文档灌入后）的 toJSON() 不带 content 字段
+            const isNewEmpty = (this.editor.getJSON().content ?? []).every((node: any) => {
+              if (node.type === BLOCK_TYPES.P) {
+                return !Array.isArray(node.content);
+              }
+              return node.content?.length === 0;
+            });
 
             doc.descendants((node, pos) => {
               const hasAnchor = anchor >= pos && anchor <= pos + node.nodeSize;
